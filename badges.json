@@ -1,0 +1,115 @@
+{
+  "badges": [
+    {
+      "id": "developer",
+      "users": [
+        "7713580848604677133"
+      ],
+      "image": "crown.png",
+      "title": "TikUnlimited",
+      "title_ru": "TikUnlimited",
+      "text": "Разработчик TikUnlimited",
+      "text_ru": "Разработчик TikUnlimited",
+      "button": "Понятно",
+      "button_ru": "Понятно"
+    },
+    {
+      "id": "owner",
+      "users": [
+        "7551880794956989495"
+      ],
+      "colour": "8DD1B0",
+      "title": "MargyT",
+      "text": "The owner of Margy and MargyT",
+      "text_ru": "Владелец Margy и MargyT",
+      "text_uk": "Власник Margy і MargyT",
+      "button": "Got it",
+      "button_ru": "Понятно",
+      "button_uk": "Зрозуміло"
+    },
+    {
+      "id": "helper",
+      "users": [
+        "6525428607760733199"
+      ],
+      "colour": "64B5F6",
+      "title": "MargyT",
+      "text": "помог с разработкой MargyT",
+      "button": "Got it",
+      "button_ru": "Понятно",
+      "button_uk": "Зрозуміло"
+    },
+    {
+      "id": "hype",
+      "users": [
+        "7547438221832160262"
+      ],
+      "colour": "E57373",
+      "title": "MargyT",
+      "text": "мемодел, хайпует плесень",
+      "button": "Got it",
+      "button_ru": "Понятно",
+      "button_uk": "Зрозуміло"
+    },
+    {
+      "id": "icon",
+      "users": [
+        "7287645946535560197",
+        "7643071085839533070",
+        "7639730829493896210",
+        "7510468511841141767",
+        "6774941623367320582",
+        "7573980629898494987",
+        "7547438221832160262",
+        "7662504626076730386"
+      ],
+      "colour": "B388FF",
+      "title": "MargyT",
+      "text": "drew an icon MargyT ships with",
+      "text_ru": "нарисовал иконку, которая есть в MargyT",
+      "text_uk": "намалював іконку, яка є в MargyT",
+      "button": "Got it",
+      "button_ru": "Понятно",
+      "button_uk": "Зрозуміло"
+    },
+    {
+      "id": "supporter",
+      "users": [
+        "7492852642231059461",
+        "7600534060289082382",
+        "7660087479496016903"
+      ],
+      "colour": "FF6FA5",
+      "title": "MargyT",
+      "text": "supported the making of MargyT",
+      "text_ru": "поддержал разработку MargyT",
+      "text_uk": "підтримав розробку MargyT",
+      "button": "Got it",
+      "button_ru": "Понятно",
+      "button_uk": "Зрозуміло"
+    },
+    {
+      "id": "chonky",
+      "users": [
+        "7641667656839382038",
+        "7662504626076730386"
+      ],
+      "colour": "FFE9A0",
+      "title": "MargyT",
+      "text": "толстопузая маргиТ",
+      "button": "uhh nope",
+      "button_ru": "нет",
+      "button_uk": "no"
+    },
+    {
+      "id": "nick_sky",
+      "users": [
+        "7719934944253281302"
+      ],
+      "colour": "4FC3F7",
+      "title": "Неоновый ник",
+      "text": "Ник переливается голубым и салатовым",
+      "button": "Понятно"
+    }
+  ]
+}
