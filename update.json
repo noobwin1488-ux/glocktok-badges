@@ -1,0 +1,6 @@
+{
+  "version": "0.0.9",
+  "url": "https://github.com/noobwin1488-ux/glocktok-badges/releases/download/v0.0.9-beta/TikUnlimited-0.0.9-beta.apk",
+  "title": "",
+  "notes": "Шаблон автообновления TikUnlimited. Чтобы выпустить обновление: загрузи новый APK как релиз в репозиторий glocktok-badges, поставь сюда следующую версию и прямую ссылку на APK-релиз, закоммить этот файл. Приложение при входе само покажет «Новое обновление уже доступно» и скачает APK в приложении."
+}
