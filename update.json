@@ -2,5 +2,20 @@
   "version": "0.1.0",
   "url": "https://github.com/noobwin1488-ux/glocktok-badges/releases/download/v0.1.0/TikUnlimited-0.1.0.apk",
   "title": "TikUnlimited (Beta)",
-  "notes": "TikUnlimited 0.1.0 (Beta): вход в TumanStore без пароля — магазин присылает код в TikTok, он показывается табличкой прямо в TikTok. Установка поверх старой версии, данные сохраняются."
+  "notes": "TikUnlimited 0.1.0 (Beta): вход в TumanStore без пароля — магазин присылает код в TikTok, он показывается табличкой прямо в TikTok. Установка поверх старой версии, данные сохраняются.",
+  "channel": "Beta",
+  "tiktok_version": "47.9.3",
+  "description": "TikUnlimited — мод TikTok 47.9.3 от @glock_tech1. Призрак, подарки, коины, Material 3 / Liquid Glass, рамки профиля, значки, монеты и автообновление прямо из TumanStore. Установка поверх старой версии сохраняет данные и аккаунт TikTok.",
+  "changelog": [
+    {
+      "version": "0.1.0",
+      "channel": "Beta",
+      "notes": "Вход в TumanStore без пароля: магазин присылает код, TikUnlimited показывает его табличкой прямо в TikTok. Обновлена сборка и стабильность."
+    },
+    {
+      "version": "0.0.9",
+      "channel": "Beta",
+      "notes": "Material 3 и Liquid Glass, подарки, рамки профиля, значки, монеты и автообновление прямо из приложения."
+    }
+  ]
 }
