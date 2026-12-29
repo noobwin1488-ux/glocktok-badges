@@ -2,7 +2,7 @@
   "version": "0.7",
   "version_code": 20,
   "url": "https://github.com/noobwin1488-ux/glocktok-badges/releases/download/tumanstore-v0.7/TumanStore-0.7.apk",
-  "notes": "Проверка SHA256 и подписи APK, докачка и отмена загрузки, ETA, кэш update.json, самообновление TumanStore, настройки и диагностика, обновление профиля TikTok, компактный режим и плавные переходы.",
-  "sha256": "33a13c8183d712fea41d7b04180e77fa21978d3c2fbea9d9338fe93c4cba53bc",
+  "notes": "Бейдж «Аккаунт подтверждён» теперь выдаётся автоматически каждому зарегистрированному аккаунту сразу после ввода кода из TikTok. Обновлён TikUnlimited 1.0: убраны серверы MargyT, эмодзи iOS включены по умолчанию.",
+  "sha256": "278959667814923793bf1e1a65a18b27cee86dffece7e6916283e107d52b293b",
   "signer_sha256": "dddfc99b68db1abc11620b91c5de5553a50927b459e42e38bbe3c1c007a78958"
 }
