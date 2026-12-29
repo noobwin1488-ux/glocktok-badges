@@ -1,12 +1,17 @@
 {
-  "version": "0.1.0",
-  "url": "https://github.com/noobwin1488-ux/glocktok-badges/releases/download/v0.1.0/TikUnlimited-0.1.0.apk",
-  "title": "TikUnlimited (Beta)",
-  "notes": "TikUnlimited 0.1.0 (Beta): вход в TumanStore без пароля — магазин присылает код в TikTok, он показывается табличкой прямо в TikTok. Установка поверх старой версии, данные сохраняются.",
+  "version": "0.1.1",
+  "url": "https://github.com/noobwin1488-ux/glocktok-badges/releases/download/v0.1.1/TikUnlimited-0.1.1.apk",
+  "title": "",
+  "notes": "Цвет ника: «Выкл» теперь полностью убирает градиент с ника, в том числе в профиле TikTok\nБейджи рядом с ником стали меньше и аккуратнее\nЕсли бейджей 3 и больше — показывается значок из четырёх точек, по нажатию открывается список всех бейджей\nУ подтверждённого аккаунта @glock_tech1 рядом с ником показывается облако с луной от TumanStore",
   "channel": "Beta",
   "tiktok_version": "47.9.3",
   "description": "TikUnlimited — мод TikTok 47.9.3 от @glock_tech1. Призрак, подарки, коины, Material 3 / Liquid Glass, рамки профиля, значки, монеты и автообновление прямо из TumanStore. Установка поверх старой версии сохраняет данные и аккаунт TikTok.",
   "changelog": [
+    {
+      "version": "0.1.1",
+      "channel": "Beta",
+      "notes": "Цвет ника: «Выкл» теперь полностью убирает градиент с ника, в том числе в профиле TikTok\nБейджи рядом с ником стали меньше и аккуратнее\nЕсли бейджей 3 и больше — показывается значок из четырёх точек, по нажатию открывается список всех бейджей\nУ подтверждённого аккаунта @glock_tech1 рядом с ником показывается облако с луной от TumanStore"
+    },
     {
       "version": "0.1.0",
       "channel": "Beta",
