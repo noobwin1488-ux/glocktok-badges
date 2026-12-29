@@ -1,6 +1,6 @@
 {
   "version": "0.0.9",
-  "url": "https://github.com/noobwin1488-ux/glocktok-badges/releases/download/v0.0.9-beta/TikUnlimited-0.0.9-beta.apk",
-  "title": "",
-  "notes": "Шаблон автообновления TikUnlimited. Чтобы выпустить обновление: загрузи новый APK как релиз в репозиторий glocktok-badges, поставь сюда следующую версию и прямую ссылку на APK-релиз, закоммить этот файл. Приложение при входе само покажет «Новое обновление уже доступно» и скачает APK в приложении."
+  "url": "https://github.com/noobwin1488-ux/glocktok-badges/releases/download/v0.0.9/TikUnlimited-0.0.9.apk",
+  "title": "TikUnlimited (Beta)",
+  "notes": "TikUnlimited 0.0.9 (Beta) — мод TikTok 47.9.3: Material 3, Liquid Glass, подарки, рамки, значки, монеты и автообновление прямо из приложения. Установка поверх старой версии, данные сохраняются."
 }
