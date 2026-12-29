@@ -38,5 +38,7 @@
       "channel": "Release",
       "notes": "Material 3 и Liquid Glass, подарки, рамки профиля, значки, монеты и автообновление прямо из приложения."
     }
-  ]
+  ],
+  "sha256": "9f80cb98ce736998ef4560733e6f0e4e735f67582f9b0189b7d0330c06069f22",
+  "signer_sha256": "dddfc99b68db1abc11620b91c5de5553a50927b459e42e38bbe3c1c007a78958"
 }
