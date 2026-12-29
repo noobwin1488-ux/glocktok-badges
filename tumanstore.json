@@ -3,6 +3,6 @@
   "version_code": 20,
   "url": "https://github.com/noobwin1488-ux/glocktok-badges/releases/download/tumanstore-v0.7/TumanStore-0.7.apk",
   "notes": "Проверка SHA256 и подписи APK, докачка и отмена загрузки, ETA, кэш update.json, самообновление TumanStore, настройки и диагностика, обновление профиля TikTok, компактный режим и плавные переходы.",
-  "sha256": "b793225cc74996eff5dcc33736c5ef6f079d0b2b372ab47b0e6ebe22e29b73ad",
+  "sha256": "33a13c8183d712fea41d7b04180e77fa21978d3c2fbea9d9338fe93c4cba53bc",
   "signer_sha256": "dddfc99b68db1abc11620b91c5de5553a50927b459e42e38bbe3c1c007a78958"
 }
