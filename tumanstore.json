@@ -2,8 +2,8 @@
   "version": "0.7",
   "version_code": 20,
   "url": "https://github.com/noobwin1488-ux/glocktok-badges/releases/download/tumanstore-v0.7/TumanStore-0.7.apk",
-  "notes": "Исправлена проверка обновлений: TumanStore и TikUnlimited теперь видят пересобранные версии даже с тем же versionCode (сверка размера и SHA-256 APK). Добавлены резервные зеркала GitHub и автопроверка при возврате в приложение.",
-  "sha256": "980cf48d4670f7d619cd7da4c0d54a68fd08fe640c0b31457ffd6eaac6b14ca2",
+  "notes": "Исправлена проверка и установка обновлений: TumanStore и TikUnlimited теперь видят пересобранные версии даже с тем же versionCode (сверка размера и SHA-256 APK). APK снова корректно выровнен для установки на Android 11+, добавлены резервные зеркала GitHub и автопроверка при возврате в приложение.",
+  "sha256": "64142bb3be310c34c43667baeb53443d445d096c6fa8f1e00e44294a76552397",
   "signer_sha256": "dddfc99b68db1abc11620b91c5de5553a50927b459e42e38bbe3c1c007a78958",
-  "size": 1012924
+  "size": 1070279
 }
