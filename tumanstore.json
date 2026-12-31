@@ -1,10 +1,10 @@
 {
-  "version": "0.10",
-  "version_code": 23,
-  "url": "https://github.com/noobwin1488-ux/glocktok-badges/releases/download/tumanstore-v0.10/TumanStore-0.10.apk",
-  "notes": "TumanStore снова называется TumanStore и вернул свою иконку. В карточке магазина мод теперь называется Femboytt и показывает новую иконку с котом на фиолетовом цветке.",
-  "sha256": "bd1844c16af0a497c36bbb5d9c1cef6af5fbbc6c17515d851795bc5bfbdb9718",
+  "version": "0.11",
+  "version_code": 24,
+  "url": "https://github.com/noobwin1488-ux/glocktok-badges/releases/download/tumanstore-v0.11/TumanStore-0.11.apk",
+  "notes": "TumanStore 0.11 — Liquid Glass как в Femboytt.\n\n• Живое размытие и преломление фона (Liquid Glass) на карточках, кнопках и панелях.\n• Переливающийся фиолетово-синий фон, который плавно движется под стеклом.\n• Стеклянные карточки и кнопки с подсвеченной кромкой и ripple-нажатием.\n• Переключатель «Компактный интерфейс» с водяным пузырьком при удержании и перетаскивании.\n• На Android 12+ работает живое размытие, на Android 13+ — преломление; на старых версиях — аккуратное полупрозрачное стекло.",
+  "sha256": "b7f3439dc7aec82cb49aafe2cbbc1bed42c6300ff5e2cf6e876f28fd3a480eed",
   "signer_sha256": "dddfc99b68db1abc11620b91c5de5553a50927b459e42e38bbe3c1c007a78958",
-  "size": 1066172,
-  "updated_at": 1798708931842
+  "size": 1094844,
+  "updated_at": 1798731241399
 }
