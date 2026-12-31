@@ -1,10 +1,10 @@
 {
-  "version": "0.8",
-  "version_code": 21,
-  "url": "https://github.com/noobwin1488-ux/glocktok-badges/releases/download/tumanstore-v0.8/TumanStore-0.8.apk",
-  "notes": "В карточке магазина мод теперь называется Femboytt и получил новую иконку — белый кот на фиолетовом цветке. TumanStore стал аккуратнее показывать название и описание приложения.",
-  "sha256": "5e6f32a77fe494d85ba0d16016c456ae139f7d9c6479c774fe5b26c03645cd7c",
+  "version": "0.9",
+  "version_code": 22,
+  "url": "https://github.com/noobwin1488-ux/glocktok-badges/releases/download/tumanstore-v0.9/TumanStore-0.9.apk",
+  "notes": "TumanStore теперь называется Femboytt и получил новую иконку — белый кот на фиолетовом цветке. В карточке магазина мод тоже называется Femboytt с новой иконкой.",
+  "sha256": "12fc550479f9b475f6442a6d297d494e24bc3a1f28c9c6b5c4d7005d599bac9e",
   "signer_sha256": "dddfc99b68db1abc11620b91c5de5553a50927b459e42e38bbe3c1c007a78958",
-  "size": 1066172,
-  "updated_at": 1798708553426
+  "size": 1008828,
+  "updated_at": 1798708684883
 }
