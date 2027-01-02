@@ -229,6 +229,8 @@ def main(argv=None) -> int:
     parser.add_argument("--name", default="Femboytt")
     parser.add_argument("--alt-icons-dir", default=None,
                         help="folder with icon01.png..icon10.png alternate app icons")
+    parser.add_argument("--assets-dir", default=None,
+                        help="folder with social PNG assets bundled at FemboyttAssets/margyt")
     parser.add_argument("--slim", action="store_true", default=True,
                         help="drop extensions, unused languages and stale signature (default)")
     parser.add_argument("--no-slim", dest="slim", action="store_false")
@@ -255,6 +257,23 @@ def main(argv=None) -> int:
     have_alt_icons = len(alt_sources) == 10
     if not have_alt_icons:
         print("::warning:: alternate icon files not found; building without alternate icons")
+
+    assets_dir = args.assets_dir
+    if not assets_dir:
+        candidate = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "margyt")
+        if os.path.isdir(candidate):
+            assets_dir = candidate
+    social_assets = {}
+    if assets_dir and os.path.isdir(assets_dir):
+        for filename in sorted(os.listdir(assets_dir)):
+            path = os.path.join(assets_dir, filename)
+            if filename.lower().endswith(".png") and os.path.isfile(path):
+                with open(path, "rb") as handle:
+                    social_assets[APP_PREFIX + "FemboyttAssets/margyt/" + filename] = handle.read()
+    if social_assets:
+        print("Bundling %d social assets" % len(social_assets))
+    else:
+        print("::warning:: no social assets found; badges/frames will be drawn without PNGs")
 
     with zipfile.ZipFile(args.ipa, "r") as src:
         names = set(src.namelist())
@@ -292,6 +311,8 @@ def main(argv=None) -> int:
             for name, path in alt_sources:
                 for suffix, size in (("", 60), ("@2x", 120), ("@3x", 180)):
                     additions[APP_PREFIX + name + suffix + ".png"] = resized_png(path, size)
+        for asset_name, asset_data in social_assets.items():
+            additions[asset_name] = asset_data
 
         # Localized display names override CFBundleDisplayName on iOS.
         localized = {}
