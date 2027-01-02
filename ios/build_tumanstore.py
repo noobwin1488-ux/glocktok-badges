@@ -95,10 +95,10 @@ def _write_ipa(app_dir: Path, work_dir: Path, ipa_path: Path) -> None:
 
 def build(project_root: Path, version: str = "0.1", out_dir: Path | None = None) -> Path:
     project_root = Path(project_root).resolve()
-    src_dir = project_root / "ios" / "tumanstore"
-    swift_files = sorted(src_dir.glob("*.swift"))
-    if not swift_files:
-        raise RuntimeError("no Swift sources found in %s" % src_dir)
+    src_dir = project_root / "ios" / "tumanstore-objc"
+    objc_files = sorted(src_dir.glob("*.m"))
+    if not objc_files:
+        raise RuntimeError("no Objective-C sources found in %s" % src_dir)
 
     out_dir = Path(out_dir or (project_root / "build")).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -113,18 +113,17 @@ def build(project_root: Path, version: str = "0.1", out_dir: Path | None = None)
     ).strip()
     binary = app_dir / "TumanStore"
     cmd = [
-        "xcrun", "swiftc",
-        "-sdk", sdk,
+        "xcrun", "clang",
         "-target", "arm64-apple-ios15.0",
-        "-parse-as-library",
-        "-O",
-        "-module-name", "TumanStore",
-        "-framework", "UIKit",
+        "-isysroot", sdk,
+        "-fobjc-arc",
+        "-O2",
         "-framework", "Foundation",
-        "-framework", "CryptoKit",
-        "-Xlinker", "-rpath", "-Xlinker", "@executable_path/Frameworks",
+        "-framework", "UIKit",
+        "-framework", "CoreGraphics",
+        "-framework", "QuartzCore",
         "-o", str(binary),
-    ] + [str(path) for path in swift_files]
+    ] + [str(path) for path in objc_files]
     _run(cmd)
     os.chmod(binary, 0o755)
 
