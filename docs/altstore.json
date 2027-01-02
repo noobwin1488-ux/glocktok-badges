@@ -7,22 +7,25 @@
   "headerURL": "https://raw.githubusercontent.com/noobwin1488-ux/glocktok-badges/main/docs/icon.png",
   "website": "https://github.com/noobwin1488-ux/glocktok-badges/releases",
   "tintColor": "#B26BFF",
-  "featuredApps": ["com.zhiliaoapp.musically", "xyz.tumanstore.ios"],
+  "featuredApps": [
+    "com.zhiliaoapp.musically",
+    "xyz.tumanstore.ios"
+  ],
   "apps": [
     {
       "name": "Femboytt",
       "bundleIdentifier": "com.zhiliaoapp.musically",
       "developerName": "glock_tech1",
       "subtitle": "Мод TikTok для iOS",
-      "localizedDescription": "Femboytt 0.2 для iOS на базе TikTok 48.3.0: тёмные настройки в стиле Android, скорость видео 0.25–5×, смена региона, 10 значков приложения, бэкап и диагностика.",
+      "localizedDescription": "Femboytt 0.3 для iOS на базе TikTok 48.3.0: тёмные настройки в стиле Android, рамки, бейджи, цветные ники и Tcoins, новогодний подарок, скорость видео 0.25–5×, смена региона, 10 значков приложения, бэкап и диагностика.",
       "iconURL": "https://raw.githubusercontent.com/noobwin1488-ux/glocktok-badges/main/docs/femboytt.png",
       "tintColor": "#FF6BD6",
-      "version": "0.2",
+      "version": "0.3",
       "versionDate": "2027-01-02",
-      "versionDescription": "Настройки в стиле Android Femboytt, альтернативные значки, 147 стран региона, скорость 0.25–5×, бэкап и проверка обновлений.",
-      "downloadURL": "https://github.com/noobwin1488-ux/glocktok-badges/releases/download/femboytt-ios-v0.2/Femboytt-0.2-iOS.ipa",
-      "size": 532125552,
-      "sha256": "f5f7295a89c53cd452d99a8e583d61b6328bfaa1e60bcd8971598d4123db1967",
+      "versionDescription": "Рамки, бейджи, цветные ники и Tcoins; новогодний подарок; 4 цветные точки и выбор бейджа; особые переливы @glock_tech1 и @interceptorbmw; «Цветные ники» с применением за 5 секунд.",
+      "downloadURL": "https://github.com/noobwin1488-ux/glocktok-badges/releases/download/femboytt-ios-v0.3/Femboytt-0.3-iOS.ipa",
+      "size": 533878274,
+      "sha256": "019babf40b53dc6374571955eeb95a9a4b6e9ac8e39f99b03075640dc87fad6c",
       "minOSVersion": "15.0"
     },
     {
