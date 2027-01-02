@@ -1,0 +1,75 @@
+name: Build Femboytt iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      ipa_url:
+        description: "URL of the decrypted TikTok IPA"
+        required: true
+        default: "https://archive.org/download/decrypt-download-com.zhiliaoapp.musically/%5Bdecrypt.download%5D%20com.zhiliaoapp.musically-48.3.0.ipa"
+      version:
+        description: "Femboytt version label"
+        required: true
+        default: "0.1"
+  push:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Pillow
+        run: python3 -m pip install --user --break-system-packages pillow || python3 -m pip install --user pillow
+
+      - name: Build Femboytt.dylib
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          clang -target arm64-apple-ios15.0 -isysroot "$SDK" -fobjc-arc -O2 \
+            -dynamiclib -install_name @executable_path/Frameworks/Femboytt.dylib \
+            -framework Foundation -framework UIKit -framework Photos \
+            -framework CoreTelephony -framework AVFoundation -framework QuartzCore \
+            -o build/Femboytt.dylib ios/Femboytt.m
+          codesign --force --sign - build/Femboytt.dylib
+
+      - name: Download TikTok IPA
+        env:
+          IPA_URL: ${{ inputs.ipa_url || 'https://archive.org/download/decrypt-download-com.zhiliaoapp.musically/%5Bdecrypt.download%5D%20com.zhiliaoapp.musically-48.3.0.ipa' }}
+        run: |
+          set -euo pipefail
+          curl -L --fail --retry 3 -o build/tiktok.ipa "$IPA_URL"
+          ls -lh build/tiktok.ipa
+
+      - name: Patch IPA
+        env:
+          VERSION: ${{ inputs.version || '0.1' }}
+        run: |
+          set -euo pipefail
+          python3 ios/patch_ipa.py \
+            --ipa build/tiktok.ipa \
+            --dylib build/Femboytt.dylib \
+            --icon ios/margyt_app_icon.png \
+            --out "build/Femboytt-${VERSION}-iOS.ipa"
+
+      - name: Ad-hoc sign bundle (best effort)
+        run: |
+          set -euo pipefail
+          cd build
+          rm -rf Payload
+          unzip -q "Femboytt-${{ inputs.version || '0.1' }}-iOS.ipa" -d signed
+          codesign --force --deep --sign - "signed/Payload/TikTok.app" || true
+          (cd signed && zip -qry "../Femboytt-${{ inputs.version || '0.1' }}-iOS-signed.ipa" Payload)
+          ls -lh *.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Femboytt-iOS-${{ inputs.version || '0.1' }}
+          path: |
+            build/Femboytt-*-iOS.ipa
+          retention-days: 14
