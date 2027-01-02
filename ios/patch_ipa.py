@@ -220,6 +220,9 @@ def main(argv=None) -> int:
     parser.add_argument("--icon", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--name", default="Femboytt")
+    parser.add_argument("--skip-tumanstore", action="store_true",
+                        help="do not build the bundled TumanStore iOS IPA")
+    parser.add_argument("--tumanstore-version", default="0.1")
     args = parser.parse_args(argv)
 
     with open(args.dylib, "rb") as handle:
@@ -297,6 +300,24 @@ def main(argv=None) -> int:
         os.replace(tmp_out, args.out)
 
     print("Wrote %s (%d bytes)" % (args.out, os.path.getsize(args.out)))
+
+    # The GitHub Actions workflow runs this script on a macOS runner. Build the
+    # standalone TumanStore iOS app there too, in the same output folder, so the
+    # existing artifact glob build/Femboytt-*-iOS.ipa picks it up automatically.
+    if not args.skip_tumanstore and sys.platform == "darwin":
+        try:
+            from pathlib import Path
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import build_tumanstore
+            build_tumanstore.build(
+                project_root=Path(__file__).resolve().parent.parent,
+                version=args.tumanstore_version,
+                out_dir=Path(args.out).resolve().parent,
+            )
+        except Exception as exc:  # keep the Femboytt IPA available even if this fails
+            print("::error::TumanStore iOS build failed: %s" % exc, file=sys.stderr)
+            import traceback
+            traceback.print_exc()
     return 0
 
 

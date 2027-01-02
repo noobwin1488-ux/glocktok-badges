@@ -1,0 +1,24 @@
+{
+  "version": "0.1",
+  "version_code": 1,
+  "url": "https://github.com/noobwin1488-ux/glocktok-badges/releases/download/femboytt-ios-v0.1/Femboytt-0.1-iOS.ipa",
+  "title": "Femboytt 0.1 iOS",
+  "notes": "Femboytt 0.1 для iOS: настройки в стиле Femboytt, ползунок скорости, вкладка региона, скрытие элементов интерфейса и фирменная иконка.\n\n• Ползунок скорости удержания края 0.25×–5.0× с шагом 0.05.\n• Вкладка региона и скрытие элементов интерфейса.\n• Фирменная иконка Femboytt.",
+  "channel": "Beta",
+  "tiktok_version": "48.3.0",
+  "description": "Femboytt — мод TikTok для iOS от @glock_tech1. Настройки в стиле Femboytt, ползунок скорости, вкладка региона, скрытие элементов интерфейса и фирменная иконка. IPA устанавливается через TrollStore, ESign, Sideloadly или AltStore.",
+  "size": 0,
+  "sha256": "",
+  "changelog": [
+    {
+      "version": "0.1",
+      "channel": "Beta",
+      "notes": "Первый релиз Femboytt для iOS: настройки, ползунок скорости, регион, скрытие элементов интерфейса и фирменная иконка."
+    }
+  ],
+  "store": {
+    "version": "0.1",
+    "url": "https://github.com/noobwin1488-ux/glocktok-badges/releases/download/tumanstore-ios-v0.1/TumanStore-0.1-iOS.ipa",
+    "notes": "Первый релиз TumanStore для iOS: тёмный AMOLED-интерфейс, карточка Femboytt, загрузка IPA с прогрессом, скоростью и докачкой, вход без пароля, бейджи и рамка профиля."
+  }
+}
