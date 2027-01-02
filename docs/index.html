@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TumanStore — моды TikTok и установка за пару касаний</title>
+<meta name="description" content="TumanStore: Femboytt для Android и iOS, TumanStore для Android и iOS. Скачивание напрямую или установка через AltStore с локальной подписью.">
+<link rel="icon" href="icon.png">
+<style>
+:root{--bg:#08050d;--card:#17121f;--card2:#21192c;--text:#f7f1ff;--sub:#a79cb8;--purple:#b26bff;--pink:#ff6bd6;--line:rgba(255,255,255,.08)}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif}
+body{min-height:100vh;background:
+radial-gradient(900px 500px at 85% -5%,rgba(178,107,255,.32),transparent 60%),
+radial-gradient(700px 450px at -10% 25%,rgba(255,107,214,.20),transparent 60%),
+var(--bg)}
+a{color:inherit}
+.wrap{max-width:1020px;margin:0 auto;padding:22px 16px 56px}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:26px}
+.top img{width:46px;height:46px;border-radius:14px;box-shadow:0 8px 24px rgba(178,107,255,.35)}
+.top b{font-size:20px;letter-spacing:-.02em}
+.top span{margin-left:auto;font-size:12px;color:var(--sub);border:1px solid var(--line);padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.04)}
+.hero{padding:26px;border-radius:28px;background:linear-gradient(135deg,#5b21b6 0%,#9d4edd 46%,#d946ef 76%,#ff6bd6 100%);box-shadow:0 24px 60px rgba(120,40,220,.28);position:relative;overflow:hidden;margin-bottom:22px}
+.hero:before,.hero:after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.12);filter:blur(1px)}
+.hero:before{width:190px;height:190px;left:-60px;bottom:-90px}
+.hero:after{width:150px;height:150px;right:-40px;top:-60px;background:rgba(0,0,0,.14)}
+.hero h1{margin:0 0 10px;font-size:clamp(28px,6vw,46px);line-height:1.03;letter-spacing:-.03em;position:relative}
+.hero p{margin:0;max-width:640px;color:rgba(255,255,255,.88);font-size:15px;line-height:1.55;position:relative}
+.hero .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;position:relative}
+.chip{font-size:12px;font-weight:600;padding:6px 11px;border-radius:999px;background:rgba(0,0,0,.22);color:#fff}
+.chip.solid{background:#f7f1ff;color:#2d1250}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.card h2{margin:0;font-size:20px;letter-spacing:-.02em}
+.card p{margin:0;color:var(--sub);font-size:13.5px;line-height:1.55}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--pink)}
+.feat{display:flex;flex-wrap:wrap;gap:6px}
+.feat span{font-size:11.5px;color:var(--text);background:var(--card2);border:1px solid var(--line);padding:5px 9px;border-radius:10px}
+.btnrow{display:flex;flex-direction:column;gap:8px;margin-top:auto;padding-top:6px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;font-weight:700;font-size:14.5px;border-radius:16px;padding:14px 16px;border:1px solid transparent;transition:transform .12s ease,opacity .12s ease}
+.btn:active{transform:scale(.985)}
+.btn.primary{background:linear-gradient(135deg,var(--purple),var(--pink));color:#160a22}
+.btn.alt{background:var(--card2);border-color:var(--line);color:var(--text)}
+.btn.ghost{background:transparent;border-color:var(--line);color:var(--sub)}
+.meta{font-size:11.5px;color:var(--sub);word-break:break-all}
+.section{margin:28px 0 12px;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--sub)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.step{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px}
+.step b{display:block;margin-bottom:6px;font-size:14.5px}
+.step span{display:block;color:var(--sub);font-size:13px;line-height:1.5}
+.step em{display:inline-flex;width:26px;height:26px;border-radius:9px;align-items:center;justify-content:center;background:rgba(178,107,255,.18);color:var(--pink);font-style:normal;font-weight:800;font-size:12.5px;margin-bottom:8px}
+.notice{margin-top:16px;background:rgba(178,107,255,.10);border:1px solid rgba(178,107,255,.32);border-radius:18px;padding:14px 16px;color:#e7dcf7;font-size:13px;line-height:1.55}
+.notice b{color:#fff}
+details{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-top:10px}
+summary{cursor:pointer;font-weight:700;font-size:14px}
+details p{color:var(--sub);font-size:13px;line-height:1.55;margin:10px 0 0}
+footer{margin-top:32px;padding-top:18px;border-top:1px solid var(--line);color:var(--sub);font-size:12px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between}
+footer a{color:var(--text);text-decoration:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <img src="icon.png" alt="TumanStore">
+    <b>TumanStore</b>
+    <span>Android · iOS</span>
+  </header>
+
+  <section class="hero">
+    <h1>Моды TikTok —<br>скачать и поставить<br>за пару касаний</h1>
+    <p>Femboytt и TumanStore для Android и iOS. Прямая загрузка файла, быстрый докачиваемый загрузчик и установка на iPhone через локальную подпись AltStore/ESign — Apple ID вводится только в них.</p>
+    <div class="chips">
+      <span class="chip solid">Femboytt iOS 0.2</span>
+      <span class="chip">TumanStore iOS 0.2</span>
+      <span class="chip">Android 0.15</span>
+      <span class="chip">Без сбора Apple ID</span>
+    </div>
+  </section>
+
+  <div class="section">Приложения</div>
+  <div class="grid">
+    <article class="card">
+      <span class="tag">iOS · TikTok 48.3.0</span>
+      <h2>Femboytt 0.2</h2>
+      <p>Тёмные настройки в стиле Android Femboytt: волновой hero, быстрые переключатели, скорость 0.25–5×, регион из 147 стран, 10 значков приложения, бэкап, диагностика и обновления.</p>
+      <div class="feat">
+        <span>Без рекламы</span><span>Без водяного знака</span><span>Режим призрака</span>
+        <span>Смена региона</span><span>10 иконок</span><span>Экспорт настроек</span>
+      </div>
+      <div class="btnrow">
+        <a class="btn primary" href="https://github.com/noobwin1488-ux/glocktok-badges/releases/download/femboytt-ios-v0.2/Femboytt-0.2-iOS.ipa">Скачать IPA · 507 МБ</a>
+        <a class="btn alt" href="altstore://source?url=https://raw.githubusercontent.com/noobwin1488-ux/glocktok-badges/main/docs/altstore.json">Добавить источник в AltStore</a>
+        <a class="btn ghost" href="https://github.com/noobwin1488-ux/glocktok-badges/releases/tag/femboytt-ios-v0.2">Страница релиза</a>
+      </div>
+      <div class="meta">SHA-256: f5f7295a89c53cd452d99a8e583d61b6328bfaa1e60bcd8971598d4123db1967</div>
+    </article>
+
+    <article class="card">
+      <span class="tag">iOS · установщик</span>
+      <h2>TumanStore 0.2</h2>
+      <p>Магазин и быстрый загрузчик в стиле Android APK 0.15: AMOLED-фон, фиолетовый Liquid Glass, карточки приложений, 16 потоков по 2 МБ, докачка, скорость, ETA и проверка SHA-256.</p>
+      <div class="feat">
+        <span>16 потоков</span><span>Куски 2 МБ</span><span>Докачка .part</span>
+        <span>SHA-256</span><span>Тёмный Liquid Glass</span>
+      </div>
+      <div class="btnrow">
+        <a class="btn primary" href="https://github.com/noobwin1488-ux/glocktok-badges/releases/download/tumanstore-ios-v0.2/TumanStore-0.2-iOS.ipa">Скачать IPA · 0.95 МБ</a>
+        <a class="btn alt" href="altstore://source?url=https://raw.githubusercontent.com/noobwin1488-ux/glocktok-badges/main/docs/altstore.json">Добавить источник в AltStore</a>
+        <a class="btn ghost" href="https://github.com/noobwin1488-ux/glocktok-badges/releases/tag/tumanstore-ios-v0.2">Страница релиза</a>
+      </div>
+      <div class="meta">SHA-256: eb9fd1fd773c4ff75b002fb9c336a2369cb53af70fe5794bb31e825cb8f12a7f</div>
+    </article>
+
+    <article class="card">
+      <span class="tag">Android · APK</span>
+      <h2>TumanStore 0.15</h2>
+      <p>Магазин модов TikTok для Android: лента приложений, установка APK, быстрый загрузчик с докачкой и проверкой подписи. Также доступен Femboytt 1.4.2.</p>
+      <div class="feat">
+        <span>AMOLED + Liquid Glass</span><span>Быстрый загрузчик</span><span>Проверка SHA-256</span>
+      </div>
+      <div class="btnrow">
+        <a class="btn primary" href="https://github.com/noobwin1488-ux/glocktok-badges/releases/download/tumanstore-v0.15/TumanStore-0.15.apk">Скачать APK · 1.1 МБ</a>
+        <a class="btn alt" href="https://github.com/noobwin1488-ux/glocktok-badges/releases/download/v1.4.2/Femboytt-1.4.2.apk">Femboytt 1.4.2 APK</a>
+      </div>
+    </article>
+  </div>
+
+  <div class="section">Установка на iPhone</div>
+  <div class="steps">
+    <div class="step"><em>1</em><b>Выбери подпись</b><span>AltStore/AltServer (Windows/Mac), ESign или Sideloadly. Подпись происходит локально на твоём устройстве.</span></div>
+    <div class="step"><em>2</em><b>Добавь источник</b><span>Нажми «Добавить источник в AltStore» — откроется AltStore с нашим списком приложений. Либо скачай IPA и открой его в ESign.</span></div>
+    <div class="step"><em>3</em><b>Установи приложение</b><span>AltStore подпишет IPA твоим бесплатным Apple ID и установит Femboytt или TumanStore на домашний экран.</span></div>
+    <div class="step"><em>4</em><b>Обновляй</b><span>В AltStore нажми Refresh, чтобы продлить подпись. Обновления мода проверяются внутри настроек Femboytt.</span></div>
+  </div>
+  <div class="notice">
+    <b>Безопасность.</b> Сайт не просит Apple ID, пароль или код двухфакторной аутентификации. Вводи их только в официальном AltStore/AltServer, ESign или локальном подписывателе. Готовый IPA без подписи не ставится напрямую на обычный iPhone — это ограничение iOS.
+  </div>
+
+  <div class="section">Частые вопросы</div>
+  <details>
+    <summary>Почему IPA весит ~530 МБ?</summary>
+    <p>Внутри оригинальный TikTok для iOS: один только бинарник MusicallyCore занимает около 1 ГБ и почти не сжимается. Мы убрали расширения, лишние языки и пересжали архив, но сильнее уменьшить размер без потери функциональности нельзя.</p>
+  </details>
+  <details>
+    <summary>Что нового в Femboytt 0.2 для iOS?</summary>
+    <p>Полностью новый экран настроек в стиле Android: hero с волновой анимацией, быстрые плитки, страницы оформления, ленты, скорости, скачивания, региона, бэкапа, обновлений, диагностики и «О проекте». Добавлены 10 альтернативных значков, 147 стран региона, экспорт/импорт настроек и проверка обновлений.</p>
+  </details>
+  <details>
+    <summary>Какие функции Android пока недоступны на iOS?</summary>
+    <p>Бейджи, рамки, подарки и Tcoins, кастомные шрифты и темы, ИИ-помощник, спонсор-блок, плагины, серии/уведомления, скрытие вкладок и другие функции, требующие хуков в нативные классы Android-приложения. Список также показан в разделе «О проекте» внутри мода.</p>
+  </details>
+  <details>
+    <summary>Как поставить TumanStore на Android?</summary>
+    <p>Скачай APK выше, разреши установку из этого источника и открой файл. Внутри TumanStore можно скачивать и устанавливать моды, включая Femboytt.</p>
+  </details>
+
+  <footer>
+    <span>© TumanStore · @glock_tech1</span>
+    <span><a href="https://github.com/noobwin1488-ux/glocktok-badges">GitHub</a> · <a href="https://github.com/noobwin1488-ux/glocktok-badges/releases">Релизы</a></span>
+  </footer>
+</div>
+</body>
+</html>
