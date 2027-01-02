@@ -127,7 +127,6 @@ final class StoreModel {
 
     func refreshManifest(completion: @escaping (Bool) -> Void) {
         if fetching {
-            completion(false)
             return
         }
         fetching = true
@@ -480,7 +479,11 @@ final class StoreDownloader: NSObject, URLSessionDownloadDelegate {
             if fm.fileExists(atPath: destination.path) {
                 try fm.removeItem(at: destination)
             }
-            try fm.moveItem(at: location, to: destination)
+            do {
+                try fm.moveItem(at: location, to: destination)
+            } catch {
+                try fm.copyItem(at: location, to: destination)
+            }
             if !expectedSha.isEmpty {
                 let actual = StoreDownloader.sha256File(destination)
                 if actual.lowercased() != expectedSha.lowercased() {
@@ -560,9 +563,14 @@ final class StoreDownloader: NSObject, URLSessionDownloadDelegate {
         defer { try? handle.close() }
         var hasher = SHA256()
         while true {
-            let chunk = try? handle.read(upToCount: 1024 * 1024)
-            guard let data = chunk, !data.isEmpty else { break }
-            hasher.update(data: data)
+            let data: Data?
+            do {
+                data = try handle.read(upToCount: 1024 * 1024)
+            } catch {
+                break
+            }
+            guard let chunk = data, !chunk.isEmpty else { break }
+            hasher.update(data: chunk)
         }
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }

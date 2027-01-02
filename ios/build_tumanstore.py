@@ -128,7 +128,9 @@ def build(project_root: Path, version: str = "0.1", out_dir: Path | None = None)
     _run(cmd)
     os.chmod(binary, 0o755)
 
-    assets = project_root / "tumanstore" / "assets"
+    assets = src_dir / "assets"
+    if not assets.exists():
+        assets = project_root / "tumanstore" / "assets"
     icon_source = assets / "tikunlimited_icon.png"
     if not icon_source.exists():
         icon_source = project_root / "ios" / "margyt_app_icon.png"
@@ -143,8 +145,12 @@ def build(project_root: Path, version: str = "0.1", out_dir: Path | None = None)
     }
     for name, size in icon_sizes.items():
         (app_dir / name).write_bytes(_icon_png(icon_source, size))
-    shutil.copyfile(assets / "frame_glock_tech1.png", app_dir / "frame_glock_tech1.png")
-    shutil.copyfile(assets / "verified_badge.png", app_dir / "verified_badge.png")
+    frame_source = assets / "frame_glock_tech1.png"
+    badge_source = assets / "verified_badge.png"
+    if frame_source.exists():
+        shutil.copyfile(frame_source, app_dir / "frame_glock_tech1.png")
+    if badge_source.exists():
+        shutil.copyfile(badge_source, app_dir / "verified_badge.png")
     (app_dir / "Info.plist").write_bytes(
         plistlib.dumps(_info_plist(version), fmt=plistlib.FMT_BINARY, sort_keys=False)
     )

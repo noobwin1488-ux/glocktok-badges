@@ -14,6 +14,7 @@ final class StoreViewController: UIViewController, StoreDownloaderDelegate {
     private let stack = UIStackView()
     private var screen: Screen = .home
     private var changelogExpanded = false
+    private var tapLinks: [ObjectIdentifier: URL] = [:]
 
     // Detail screen dynamic controls
     private var detailProgressCard: UIView?
@@ -246,8 +247,10 @@ final class StoreViewController: UIViewController, StoreDownloaderDelegate {
         let row = makeHStack([badge, texts, arrow], spacing: 12)
         cardStack.addArrangedSubview(row)
         card.isUserInteractionEnabled = true
-        let tap = TapGestureWithURL(target: self, action: #selector(onLinkTap(_:)))
-        tap.url = link
+        let tap = UITapGestureRecognizer(target: self, action: #selector(onLinkTap(_:)))
+        if let link = link {
+            tapLinks[ObjectIdentifier(tap)] = link
+        }
         card.addGestureRecognizer(tap)
         return card
     }
@@ -407,8 +410,8 @@ final class StoreViewController: UIViewController, StoreDownloaderDelegate {
         let devRow = makeHStack([avatar, devTexts, devArrow], spacing: 12)
         devStack.addArrangedSubview(devRow)
         devCard.isUserInteractionEnabled = true
-        let devTap = TapGestureWithURL(target: self, action: #selector(onLinkTap(_:)))
-        devTap.url = StoreModel.telegramURL
+        let devTap = UITapGestureRecognizer(target: self, action: #selector(onLinkTap(_:)))
+        tapLinks[ObjectIdentifier(devTap)] = StoreModel.telegramURL
         devCard.addGestureRecognizer(devTap)
         add(devCard)
     }
@@ -759,11 +762,11 @@ final class StoreViewController: UIViewController, StoreDownloaderDelegate {
     }
 
     @objc private func onLinkTap(_ gesture: UITapGestureRecognizer) {
-        guard let tap = gesture as? TapGestureWithURL, let url = tap.url else {
+        if let url = tapLinks[ObjectIdentifier(gesture)] {
+            openLink(url)
+        } else {
             openLink(StoreModel.releasesPage)
-            return
         }
-        openLink(url)
     }
 
     private func openLink(_ url: URL) {
@@ -792,8 +795,4 @@ final class StoreViewController: UIViewController, StoreDownloaderDelegate {
         alert.addAction(UIAlertAction(title: "Понятно", style: .default))
         present(alert, animated: true)
     }
-}
-
-final class TapGestureWithURL: UITapGestureRecognizer {
-    var url: URL? = nil
 }
