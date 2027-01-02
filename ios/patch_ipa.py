@@ -123,17 +123,24 @@ def resized_png(source_path: str, size: int) -> bytes:
     return buffer.getvalue()
 
 
-def patch_info_plist(data: bytes) -> bytes:
+ALT_ICON_NAMES = ["FemboyttAlt%02d" % i for i in range(1, 11)]
+
+
+def patch_info_plist(data: bytes, alt_icons: bool = True) -> bytes:
     info = plistlib.loads(data)
     info["CFBundleDisplayName"] = "Femboytt"
     info["CFBundleName"] = "Femboytt"
-    primary = {"CFBundleIconFiles": ["FemboyttIcon", "FemboyttIcon76"]}
-    info["CFBundleIcons"] = {"CFBundlePrimaryIcon": primary}
-    info["CFBundleIcons~ipad"] = {
-        "CFBundlePrimaryIcon": {
-            "CFBundleIconFiles": ["FemboyttIcon", "FemboyttIcon76"],
-        }
-    }
+    primary = {"CFBundleIconFiles": ["FemboyttIcon", "FemboyttIcon76"], "CFBundleIconName": "FemboyttIcon"}
+    icons = {"CFBundlePrimaryIcon": primary}
+    icons_ipad = {"CFBundlePrimaryIcon": {"CFBundleIconFiles": ["FemboyttIcon", "FemboyttIcon76"], "CFBundleIconName": "FemboyttIcon"}}
+    if alt_icons:
+        alternates = {}
+        for name in ALT_ICON_NAMES:
+            alternates[name] = {"CFBundleIconFiles": [name], "CFBundleIconName": name}
+        icons["CFBundleAlternateIcons"] = alternates
+        icons_ipad["CFBundleAlternateIcons"] = alternates
+    info["CFBundleIcons"] = icons
+    info["CFBundleIcons~ipad"] = icons_ipad
     info["CFBundleIconFiles"] = ["FemboyttIcon", "FemboyttIcon76"]
     return plistlib.dumps(info, fmt=plistlib.FMT_BINARY, sort_keys=False)
 
@@ -220,6 +227,11 @@ def main(argv=None) -> int:
     parser.add_argument("--icon", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--name", default="Femboytt")
+    parser.add_argument("--alt-icons-dir", default=None,
+                        help="folder with icon01.png..icon10.png alternate app icons")
+    parser.add_argument("--slim", action="store_true", default=True,
+                        help="drop extensions, unused languages and stale signature (default)")
+    parser.add_argument("--no-slim", dest="slim", action="store_false")
     parser.add_argument("--skip-tumanstore", action="store_true",
                         help="do not build the bundled TumanStore iOS IPA")
     parser.add_argument("--tumanstore-version", default="0.1")
@@ -229,6 +241,21 @@ def main(argv=None) -> int:
         dylib_data = handle.read()
     check_femboytt_dylib(dylib_data)
 
+    alt_dir = args.alt_icons_dir
+    if not alt_dir:
+        candidate = os.path.join(os.path.dirname(os.path.abspath(__file__)), "alt_icons")
+        if os.path.isdir(candidate):
+            alt_dir = candidate
+    alt_sources = []
+    if alt_dir and os.path.isdir(alt_dir):
+        for i in range(1, 11):
+            path = os.path.join(alt_dir, "icon%02d.png" % i)
+            if os.path.isfile(path):
+                alt_sources.append((ALT_ICON_NAMES[i - 1], path))
+    have_alt_icons = len(alt_sources) == 10
+    if not have_alt_icons:
+        print("::warning:: alternate icon files not found; building without alternate icons")
+
     with zipfile.ZipFile(args.ipa, "r") as src:
         names = set(src.namelist())
         for required in (MAIN_ENTRY, INFO_ENTRY):
@@ -236,7 +263,7 @@ def main(argv=None) -> int:
                 raise SystemExit("not a TikTok IPA: missing " + required)
 
         main_data = inject_load_dylib(src.read(MAIN_ENTRY), DYLIB_INSTALL_PATH)
-        info_data = patch_info_plist(src.read(INFO_ENTRY))
+        info_data = patch_info_plist(src.read(INFO_ENTRY), alt_icons=have_alt_icons)
 
         icon_cache = {}
 
@@ -261,6 +288,10 @@ def main(argv=None) -> int:
             APP_PREFIX + "FemboyttIcon76.png": icon(76),
             APP_PREFIX + "FemboyttIcon76@2x~ipad.png": icon(152),
         }
+        if have_alt_icons:
+            for name, path in alt_sources:
+                for suffix, size in (("", 60), ("@2x", 120), ("@3x", 180)):
+                    additions[APP_PREFIX + name + suffix + ".png"] = resized_png(path, size)
 
         # Localized display names override CFBundleDisplayName on iOS.
         localized = {}
@@ -274,15 +305,38 @@ def main(argv=None) -> int:
                 if patched is not None:
                     localized[entry.filename] = patched
 
+        keep_languages = {"en", "ru-RU", "uk-UA", "allowlist"}
+
+        def slim_skip(name: str) -> bool:
+            if not args.slim or not name.startswith(APP_PREFIX):
+                return False
+            rel = name[len(APP_PREFIX):]
+            if rel.startswith("PlugIns/"):
+                return True
+            if rel.startswith("_CodeSignature/"):
+                return True
+            if rel.startswith("Languages/"):
+                rest = rel[len("Languages/"):]
+                seg = rest.split("/", 1)[0]
+                if seg == "allowlist":
+                    return False
+                lang = seg.split(".", 1)[0]
+                return lang not in keep_languages
+            return False
+
         tmp_out = args.out + ".part"
         with zipfile.ZipFile(tmp_out, "w", compression=zipfile.ZIP_DEFLATED,
-                             compresslevel=6, allowZip64=True) as dst:
+                             compresslevel=9, allowZip64=True) as dst:
             seen = set()
+            removed = 0
             for entry in src.infolist():
                 name = entry.filename
                 if name in seen:
                     continue
                 seen.add(name)
+                if slim_skip(name):
+                    removed += 1
+                    continue
                 if name in replacements:
                     data = replacements[name]
                 elif name in localized:
@@ -295,7 +349,10 @@ def main(argv=None) -> int:
                     continue
                 # PNGs are already compressed; storing them is faster.
                 compress = zipfile.ZIP_STORED if name.endswith(".png") else zipfile.ZIP_DEFLATED
+                if name in seen and slim_skip(name):
+                    pass
                 write_entry(dst, new_entry(name, compress, executable=name == DYLIB_ENTRY), data=data)
+            print("Slimmed entries removed: %d" % removed)
 
         os.replace(tmp_out, args.out)
 
