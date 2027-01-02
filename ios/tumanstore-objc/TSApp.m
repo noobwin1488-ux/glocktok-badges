@@ -1,5 +1,9 @@
 #import "TSApp.h"
 #import <CommonCrypto/CommonDigest.h>
+#import <QuartzCore/QuartzCore.h>
+#import <fcntl.h>
+#import <sys/stat.h>
+#import <unistd.h>
 
 @implementation UIColor (TSHex)
 + (UIColor *)ts_colorWithHex:(uint32_t)hex alpha:(CGFloat)alpha {
@@ -19,14 +23,14 @@
 @implementation TSBadgeItem
 @end
 
-
 @implementation TSTapGestureRecognizer
 @end
 
-static NSString *TSAppVersion(void) { return @"0.1"; }
+static NSString *TSAppVersion(void) { return @"0.2"; }
+NSString *TSAppVersionString(void) { return TSAppVersion(); }
 static NSString *TSDefaultManifestURL(void) { return @"https://raw.githubusercontent.com/noobwin1488-ux/glocktok-badges/main/ios.json"; }
 static NSURL *TSFallbackURL(void) { return [NSURL URLWithString:@"https://github.com/noobwin1488-ux/glocktok-badges/releases/download/femboytt-ios-v0.1/Femboytt-0.1-iOS.ipa"]; }
-static NSURL *TSFallbackStoreURL(void) { return [NSURL URLWithString:@"https://github.com/noobwin1488-ux/glocktok-badges/releases/download/tumanstore-ios-v0.1/TumanStore-0.1-iOS.ipa"]; }
+static NSURL *TSFallbackStoreURL(void) { return [NSURL URLWithString:@"https://github.com/noobwin1488-ux/glocktok-badges/releases/download/tumanstore-ios-v0.2/TumanStore-0.2-iOS.ipa"]; }
 
 @implementation TSManifest
 + (TSManifest *)fallbackManifest {
@@ -36,19 +40,19 @@ static NSURL *TSFallbackStoreURL(void) { return [NSURL URLWithString:@"https://g
     m.url = TSFallbackURL();
     m.title = @"Femboytt 0.1 iOS";
     m.notes = @"Femboytt 0.1 для iOS: настройки в стиле Femboytt, ползунок скорости, вкладка региона, скрытие элементов интерфейса и фирменная иконка.";
-    m.channel = @"Beta";
+    m.channel = @"Release";
     m.tiktokVersion = @"48.3.0";
     m.descriptionText = @"Femboytt — мод TikTok для iOS от @glock_tech1. Настройки в стиле Femboytt, ползунок скорости, скрытие элементов интерфейса и фирменная иконка. IPA устанавливается через TrollStore, ESign, Sideloadly или AltStore.";
     m.sha256 = @"";
     m.size = 0;
     TSChangelogEntry *e = [[TSChangelogEntry alloc] init];
     e.version = @"0.1";
-    e.channel = @"Beta";
+    e.channel = @"Release";
     e.notes = @"Первый релиз Femboytt для iOS: настройки, ползунок скорости, регион, скрытие элементов интерфейса и фирменная иконка.";
     m.changelog = @[e];
     m.storeVersion = TSAppVersion();
     m.storeURL = TSFallbackStoreURL();
-    m.storeNotes = @"Первый релиз TumanStore для iOS.";
+    m.storeNotes = @"TumanStore 0.2 для iOS: дизайн как в APK — Liquid Glass, тёмный фон и быстрая загрузка в 16 потоков с докачкой.";
     return m;
 }
 @end
@@ -85,7 +89,7 @@ static TSManifest * _Nullable TSParseManifest(NSData *data) {
     m.channel = channel.length == 0 ? @"Release" : channel;
     m.title = [obj[@"title"] isKindOfClass:[NSString class]] ? obj[@"title"] : [NSString stringWithFormat:@"Femboytt %@ iOS", m.version];
     m.notes = [obj[@"notes"] isKindOfClass:[NSString class]] ? obj[@"notes"] : fallback.notes;
-    m.tiktokVersion = [obj[@"tiktok_version"] isKindOfClass:[NSString class]] ? obj[@"tiktok_version"] : @"48.3.0";
+    m.tiktokVersion = [obj[@"tiktok_version"] isKindOfClass:[NSString class]] ? obj[@"tiktok_version"] : @"47.9.3";
     m.descriptionText = [obj[@"description"] isKindOfClass:[NSString class]] ? obj[@"description"] : fallback.descriptionText;
     m.sha256 = [obj[@"sha256"] isKindOfClass:[NSString class]] ? obj[@"sha256"] : @"";
     m.storeVersion = [store[@"version"] isKindOfClass:[NSString class]] ? store[@"version"] : TSAppVersion();
@@ -94,6 +98,10 @@ static TSManifest * _Nullable TSParseManifest(NSData *data) {
 }
 
 #pragma mark - Helpers
+
+static NSString *TSComma(NSString *value) {
+    return [value stringByReplacingOccurrencesOfString:@"." withString:@","];
+}
 
 UILabel *TSLabel(NSString *text, CGFloat size, UIFontWeight weight, UIColor *color, NSInteger lines, NSTextAlignment align) {
     UILabel *label = [[UILabel alloc] init];
@@ -110,6 +118,7 @@ UILabel *TSLabel(NSString *text, CGFloat size, UIFontWeight weight, UIColor *col
 UIView *TSSpacer(CGFloat height) {
     UIView *view = [[UIView alloc] init];
     view.translatesAutoresizingMaskIntoConstraints = NO;
+    view.userInteractionEnabled = NO;
     [view.heightAnchor constraintEqualToConstant:height].active = YES;
     return view;
 }
@@ -140,45 +149,53 @@ UIStackView *TSVStack(NSArray<UIView *> *views, CGFloat spacing, UIStackViewAlig
     return stack;
 }
 
-UIView *TSCard(UIStackView **outStack, CGFloat radius, UIColor *color, BOOL border, UIEdgeInsets padding) {
-    UIView *container = [[UIView alloc] init];
-    container.translatesAutoresizingMaskIntoConstraints = NO;
-    container.backgroundColor = color;
-    container.layer.cornerRadius = radius;
-    container.layer.cornerCurve = kCACornerCurveContinuous;
-    if (border) {
-        container.layer.borderWidth = 1;
-        container.layer.borderColor = [TSThemeOutlineVariant() colorWithAlphaComponent:0.75].CGColor;
-    }
+UIView *TSGlassCard(UIStackView **outStack, CGFloat radius, UIColor *color, CGFloat tintAlpha, UIEdgeInsets padding) {
+    TSGlassView *card = [[TSGlassView alloc] initWithColor:color radius:radius alpha:tintAlpha border:YES];
     UIStackView *stack = [[UIStackView alloc] init];
     stack.axis = UILayoutConstraintAxisVertical;
     stack.alignment = UIStackViewAlignmentFill;
-    stack.spacing = 10;
+    stack.spacing = 0;
     stack.translatesAutoresizingMaskIntoConstraints = NO;
-    [container addSubview:stack];
+    [card addSubview:stack];
     [NSLayoutConstraint activateConstraints:@[
-        [stack.topAnchor constraintEqualToAnchor:container.topAnchor constant:padding.top],
-        [stack.leadingAnchor constraintEqualToAnchor:container.leadingAnchor constant:padding.left],
-        [stack.trailingAnchor constraintEqualToAnchor:container.trailingAnchor constant:-padding.right],
-        [stack.bottomAnchor constraintEqualToAnchor:container.bottomAnchor constant:-padding.bottom]
+        [stack.topAnchor constraintEqualToAnchor:card.topAnchor constant:padding.top],
+        [stack.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:padding.left],
+        [stack.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-padding.right],
+        [stack.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-padding.bottom]
     ]];
     if (outStack) *outStack = stack;
-    return container;
+    return card;
+}
+
+UIView *TSRoundView(UIColor *color, CGFloat radius) {
+    UIView *view = [[UIView alloc] init];
+    view.translatesAutoresizingMaskIntoConstraints = NO;
+    view.backgroundColor = color;
+    view.layer.cornerRadius = radius;
+    view.layer.cornerCurve = kCACornerCurveContinuous;
+    view.layer.masksToBounds = YES;
+    return view;
+}
+
+void TSRoundCorners(UIView *view, CGFloat radius) {
+    view.layer.cornerRadius = radius;
+    view.layer.cornerCurve = kCACornerCurveContinuous;
+    view.layer.masksToBounds = YES;
 }
 
 UILabel *TSSection(NSString *title) {
-    return TSLabel(title, 13, UIFontWeightSemibold, TSThemeVariant(), 1, NSTextAlignmentNatural);
+    return TSLabel(title, 16, UIFontWeightMedium, TSThemeOnSurface(), 1, NSTextAlignmentNatural);
 }
 
 UIButton *TSPillButton(NSString *title, BOOL primary, CGFloat height, dispatch_block_t action) {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
-    button.translatesAutoresizingMaskIntoConstraints = NO;
+    TSGlassButton *button = [[TSGlassButton alloc] initWithFrame:CGRectZero];
+    UIColor *base = primary ? TSThemePrimary() : TSThemeSecondaryContainer();
+    [button applyGlassColor:base alpha:(primary ? 0.76 : 0.63) radius:MIN(24.0, height / 2.0)];
+    button.contentEdgeInsets = UIEdgeInsetsMake(0, 20, 0, 20);
+    button.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
+    [button setTitleColor:(primary ? TSThemeOnPrimary() : TSThemeOnSecondaryContainer()) forState:UIControlStateNormal];
+    [button setTitleColor:[(primary ? TSThemeOnPrimary() : TSThemeOnSecondaryContainer()) colorWithAlphaComponent:0.55] forState:UIControlStateDisabled];
     [button setTitle:title forState:UIControlStateNormal];
-    button.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
-    [button setTitleColor:primary ? TSThemeOnPrimary() : TSThemeOnSecondaryContainer() forState:UIControlStateNormal];
-    button.backgroundColor = primary ? TSThemePrimary() : TSThemeSecondaryContainer();
-    button.layer.cornerRadius = height / 2.0;
-    button.layer.cornerCurve = kCACornerCurveContinuous;
     [button.heightAnchor constraintEqualToConstant:height].active = YES;
     [button addAction:[UIAction actionWithHandler:^(__kindof UIAction * _Nonnull act) {
         if (action) action();
@@ -186,46 +203,63 @@ UIButton *TSPillButton(NSString *title, BOOL primary, CGFloat height, dispatch_b
     return button;
 }
 
-UIButton *TSSymbolButton(NSString *symbol, NSString *fallback, dispatch_block_t action) {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
-    button.translatesAutoresizingMaskIntoConstraints = NO;
+UIButton *TSGlassSymbolButton(NSString *symbol, NSString *fallback, CGFloat size, dispatch_block_t action) {
+    TSGlassButton *button = [[TSGlassButton alloc] initWithFrame:CGRectZero];
+    [button applyGlassColor:TSThemeSurfaceHigh() alpha:(0xA6 / 255.0) radius:16.0];
     UIImage *image = [UIImage systemImageNamed:symbol];
     if (image) {
-        [button setImage:image forState:UIControlStateNormal];
+        UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:size * 0.40 weight:UIImageSymbolWeightMedium];
+        [button setImage:[image imageWithConfiguration:config] forState:UIControlStateNormal];
         button.tintColor = TSThemeOnSurface();
     } else {
         [button setTitle:fallback forState:UIControlStateNormal];
         [button setTitleColor:TSThemeOnSurface() forState:UIControlStateNormal];
-        button.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+        button.titleLabel.font = [UIFont systemFontOfSize:size * 0.42 weight:UIFontWeightMedium];
     }
-    button.backgroundColor = TSThemeSurfaceHigh();
-    button.layer.cornerRadius = 15;
-    button.layer.cornerCurve = kCACornerCurveContinuous;
-    button.layer.borderWidth = 1;
-    button.layer.borderColor = [TSThemeOutlineVariant() colorWithAlphaComponent:0.75].CGColor;
-    [button.widthAnchor constraintEqualToConstant:44].active = YES;
-    [button.heightAnchor constraintEqualToConstant:44].active = YES;
+    [button.widthAnchor constraintEqualToConstant:size].active = YES;
+    [button.heightAnchor constraintEqualToConstant:size].active = YES;
     [button addAction:[UIAction actionWithHandler:^(__kindof UIAction * _Nonnull act) {
         if (action) action();
     }] forControlEvents:UIControlEventTouchUpInside];
     return button;
 }
 
-UIView *TSChip(NSString *text, UIColor *bg, UIColor *fg) {
-    UILabel *label = TSLabel(text, 11, UIFontWeightSemibold, fg, 1, NSTextAlignmentNatural);
-    UIView *container = [[UIView alloc] init];
-    container.translatesAutoresizingMaskIntoConstraints = NO;
-    container.backgroundColor = bg;
-    container.layer.cornerRadius = 13;
-    container.layer.cornerCurve = kCACornerCurveContinuous;
+UIButton *TSPlainButton(NSString *title, CGFloat size, UIFontWeight weight, UIColor *color, dispatch_block_t action) {
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    button.translatesAutoresizingMaskIntoConstraints = NO;
+    button.contentEdgeInsets = UIEdgeInsetsMake(8, 8, 8, 8);
+    [button setTitle:title forState:UIControlStateNormal];
+    [button setTitleColor:color forState:UIControlStateNormal];
+    button.titleLabel.font = [UIFont systemFontOfSize:size weight:weight];
+    button.titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
+    button.titleLabel.numberOfLines = 0;
+    button.titleLabel.textAlignment = NSTextAlignmentCenter;
+    [button addAction:[UIAction actionWithHandler:^(__kindof UIAction * _Nonnull act) {
+        if (action) action();
+    }] forControlEvents:UIControlEventTouchUpInside];
+    return button;
+}
+
+UIView *TSChipWithLabel(NSString *text, UIColor *bg, UIColor *fg, UILabel * _Nullable * _Nullable outLabel) {
+    UIView *container = TSRoundView(bg, 14);
+    UILabel *label = TSLabel(text, 11, UIFontWeightMedium, fg, 1, NSTextAlignmentCenter);
+    label.translatesAutoresizingMaskIntoConstraints = NO;
     [container addSubview:label];
     [NSLayoutConstraint activateConstraints:@[
         [label.topAnchor constraintEqualToAnchor:container.topAnchor constant:5],
         [label.bottomAnchor constraintEqualToAnchor:container.bottomAnchor constant:-5],
-        [label.leadingAnchor constraintEqualToAnchor:container.leadingAnchor constant:11],
-        [label.trailingAnchor constraintEqualToAnchor:container.trailingAnchor constant:-11]
+        [label.leadingAnchor constraintEqualToAnchor:container.leadingAnchor constant:12],
+        [label.trailingAnchor constraintEqualToAnchor:container.trailingAnchor constant:-12]
     ]];
+    [container setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [container setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [label setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    if (outLabel) *outLabel = label;
     return container;
+}
+
+UIView *TSChip(NSString *text, UIColor *bg, UIColor *fg) {
+    return TSChipWithLabel(text, bg, fg, NULL);
 }
 
 UIImage * _Nullable TSBundleImage(NSString *name) {
@@ -251,24 +285,32 @@ UIImageView *TSAppIconView(CGFloat size, NSString *name) {
     return view;
 }
 
+NSString *TSFormatMB(long long bytes) {
+    if (bytes < 0) bytes = 0;
+    return [TSComma([NSString stringWithFormat:@"%.1f", (double)bytes / (1024.0 * 1024.0)]) stringByAppendingString:@" МБ"];
+}
+
 NSString *TSFormatBytes(long long bytes) {
     if (bytes <= 0) return @"0 Б";
-    double value = (double)bytes;
-    if (value >= 1024.0 * 1024.0 * 1024.0) return [NSString stringWithFormat:@"%.2f ГБ", value / (1024.0 * 1024.0 * 1024.0)];
-    if (value >= 1024.0 * 1024.0) return [NSString stringWithFormat:@"%.1f МБ", value / (1024.0 * 1024.0)];
-    if (value >= 1024.0) return [NSString stringWithFormat:@"%.0f КБ", value / 1024.0];
-    return [NSString stringWithFormat:@"%lld Б", bytes];
+    if (bytes < 1024) return [NSString stringWithFormat:@"%lld Б", bytes];
+    if (bytes < 1024 * 1024) return [TSComma([NSString stringWithFormat:@"%.1f", bytes / 1024.0]) stringByAppendingString:@" КБ"];
+    if (bytes < 1024LL * 1024LL * 1024LL) return TSFormatMB(bytes);
+    return [TSComma([NSString stringWithFormat:@"%.2f", bytes / (1024.0 * 1024.0 * 1024.0)]) stringByAppendingString:@" ГБ"];
 }
 
 NSString *TSFormatSpeed(double bps) {
-    if (bps <= 0) return @"0 МБ/с";
-    return [NSString stringWithFormat:@"%.2f МБ/с", bps / (1024.0 * 1024.0)];
+    if (bps <= 0 || !isfinite(bps)) return @"0,0 МБ/с";
+    return [TSComma([NSString stringWithFormat:@"%.1f", bps / (1024.0 * 1024.0)]) stringByAppendingString:@" МБ/с"];
 }
 
 NSString *TSFormatETA(double seconds) {
     if (seconds <= 0 || !isfinite(seconds)) return @"—";
-    NSInteger total = (NSInteger)llround(seconds);
-    return [NSString stringWithFormat:@"%ld:%02ld", (long)(total / 60), (long)(total % 60)];
+    long total = (long)ceil(seconds);
+    if (total < 1) total = 1;
+    if (total >= 60) {
+        return [NSString stringWithFormat:@"%ld мин %ld с", total / 60, total % 60];
+    }
+    return [NSString stringWithFormat:@"%ld с", total];
 }
 
 NSString *TSCleanNickname(NSString *raw) {
@@ -383,6 +425,7 @@ BOOL TSValidNickname(NSString *name) {
         [NSURL URLWithString:@"https://raw.githubusercontent.com/noobwin1488-ux/glocktok-badges/main/badges.json"]];
     request.cachePolicy = NSURLRequestReloadIgnoringLocalCacheData;
     request.timeoutInterval = 15;
+    [request setValue:[NSString stringWithFormat:@"TumanStore-iOS/%@", TSAppVersion()] forHTTPHeaderField:@"User-Agent"];
     NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithRequest:request
         completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
             NSMutableArray *result = [NSMutableArray array];
@@ -496,25 +539,58 @@ BOOL TSValidNickname(NSString *name) {
 
 #pragma mark - StoreDownloader
 
-@interface TSStoreDownloader () <NSURLSessionDownloadDelegate>
+static const long long TSDownloadChunkSize = 2LL * 1024LL * 1024LL;
+static const NSInteger TSDownloadParallelLimit = 16;
+
+@interface TSChunkState : NSObject
+@property (nonatomic, assign) NSInteger index; // -2 probe, -1 single stream, >= 0 chunk
+@property (nonatomic, assign) long long start;
+@property (nonatomic, assign) long long end;
+@property (nonatomic, assign) long long written;
+@property (nonatomic, assign) NSInteger attempts;
+@property (nonatomic, assign) NSInteger generation;
+@property (nonatomic, assign) BOOL fatal;
+@property (nonatomic, assign) BOOL retryable;
+@property (nonatomic, copy, nullable) NSString *responseError;
+@property (nonatomic, strong, nullable) NSURLSessionDataTask *task;
+@end
+
+@implementation TSChunkState
+@end
+
+@interface TSStoreDownloader () <NSURLSessionDataDelegate>
 @property (nonatomic, assign, readwrite) BOOL isDownloading;
+@property (nonatomic, assign, readwrite) BOOL canResume;
+@property (nonatomic, assign, readwrite) BOOL verifying;
 @property (nonatomic, assign, readwrite) double progress;
 @property (nonatomic, assign, readwrite) long long totalBytes;
 @property (nonatomic, assign, readwrite) long long downloadedBytes;
 @property (nonatomic, assign, readwrite) double speedBps;
 @property (nonatomic, strong, nullable, readwrite) NSURL *completedURL;
+
+@property (nonatomic, strong) NSOperationQueue *queue;
+@property (nonatomic, assign) NSInteger generation;
 @property (nonatomic, strong, nullable) NSURLSession *session;
-@property (nonatomic, strong, nullable) NSURLSessionDownloadTask *task;
+@property (nonatomic, strong, nullable) NSURL *pendingURL;
 @property (nonatomic, strong, nullable) NSURL *destinationURL;
 @property (nonatomic, copy) NSString *pendingVersion;
 @property (nonatomic, copy) NSString *expectedSha;
-@property (nonatomic, strong) NSDate *lastSampleTime;
-@property (nonatomic, assign) long long lastSampleBytes;
-@property (nonatomic, copy) NSString *moveError;
-@property (nonatomic, copy) NSString *shaError;
-@property (nonatomic, strong, nullable) NSURL *pendingURL;
-@property (nonatomic, assign) BOOL wasResumeAttempt;
-@property (nonatomic, assign) BOOL didRetryFresh;
+@property (nonatomic, assign) long long expectedTotal;
+@property (nonatomic, copy) NSString *partPath;
+@property (nonatomic, copy) NSString *metaPath;
+@property (nonatomic, assign) int fd;
+@property (nonatomic, assign) NSInteger totalChunks;
+@property (nonatomic, strong) NSMutableSet<NSNumber *> *doneChunks;
+@property (nonatomic, strong) NSMutableArray<NSNumber *> *pendingIndices;
+@property (nonatomic, strong) NSMutableDictionary<NSNumber *, TSChunkState *> *taskStates;
+@property (nonatomic, strong) NSMutableSet<TSChunkState *> *activeStates;
+@property (nonatomic, assign) BOOL singleMode;
+@property (nonatomic, assign) BOOL cancelled;
+@property (nonatomic, assign) CFTimeInterval uiLastNotify;
+@property (nonatomic, assign) CFTimeInterval speedLastAt;
+@property (nonatomic, assign) long long speedLastBytes;
+@property (nonatomic, assign) NSInteger probeAttempts;
+@property (nonatomic, assign) BOOL rangeSupported;
 @end
 
 @implementation TSStoreDownloader
@@ -529,227 +605,828 @@ BOOL TSValidNickname(NSString *name) {
 - (instancetype)init {
     self = [super init];
     if (self) {
+        _queue = [[NSOperationQueue alloc] init];
+        _queue.maxConcurrentOperationCount = 1;
+        _queue.name = @"TumanStoreDownloader";
+        _queue.qualityOfService = NSQualityOfServiceUserInitiated;
         _stage = @"";
         _message = @"";
         _errorText = @"";
         _pendingVersion = @"";
         _expectedSha = @"";
-        _moveError = @"";
-        _shaError = @"";
-        _lastSampleTime = [NSDate date];
+        _fd = -1;
+        _doneChunks = [NSMutableSet set];
+        _pendingIndices = [NSMutableArray array];
+        _taskStates = [NSMutableDictionary dictionary];
+        _activeStates = [NSMutableSet set];
     }
     return self;
 }
 
 - (void)reset {
-    NSURLSessionDownloadTask *oldTask = self.task;
-    self.task = nil;
-    [self.session invalidateAndCancel];
-    self.session = nil;
-    [oldTask cancel];
-    self.isDownloading = NO;
-    self.progress = 0;
-    self.totalBytes = 0;
-    self.downloadedBytes = 0;
-    self.speedBps = 0;
-    self.stage = @"";
-    self.message = @"";
-    self.errorText = @"";
-    self.resumeData = nil;
-    self.completedURL = nil;
-    self.moveError = @"";
-    self.shaError = @"";
-    self.wasResumeAttempt = NO;
-    self.didRetryFresh = NO;
-}
-
-- (void)startWithURL:(NSURL *)url destination:(NSURL *)destination
-              sha256:(NSString *)sha256 version:(NSString *)version {
-    if (self.isDownloading) return;
-    self.destinationURL = destination;
-    self.expectedSha = sha256 ?: @"";
-    self.pendingVersion = version ?: @"";
-    self.pendingURL = url;
-    self.errorText = @"";
-    self.moveError = @"";
-    self.shaError = @"";
-    self.completedURL = nil;
-    if (self.resumeData == nil) {
+    [self.queue addOperationWithBlock:^{
+        self.generation += 1;
+        self.cancelled = YES;
+        [self cancelAllTasksOnQueue];
+        [self closeFDOnQueue];
+        if (self.session) {
+            [self.session invalidateAndCancel];
+            self.session = nil;
+        }
+        [self deletePartFilesOnQueue];
+        self.isDownloading = NO;
+        self.verifying = NO;
+        self.canResume = NO;
         self.progress = 0;
         self.totalBytes = 0;
         self.downloadedBytes = 0;
         self.speedBps = 0;
-    } else {
-        self.speedBps = 0;
-    }
-    BOOL resuming = self.resumeData != nil;
-    self.wasResumeAttempt = resuming;
-    if (!resuming) self.didRetryFresh = NO;
-    self.lastSampleTime = [NSDate date];
-    self.lastSampleBytes = 0;
-    self.stage = @"Скачивание Femboytt";
-    self.message = @"";
-    self.isDownloading = YES;
-    NSURLSessionConfiguration *config = [NSURLSessionConfiguration defaultSessionConfiguration];
-    config.requestCachePolicy = NSURLRequestReloadIgnoringLocalCacheData;
-    config.timeoutIntervalForRequest = 30;
-    config.timeoutIntervalForResource = 60 * 60;
-    NSURLSession *newSession = [NSURLSession sessionWithConfiguration:config delegate:self delegateQueue:[NSOperationQueue mainQueue]];
-    self.session = newSession;
-    if (self.resumeData != nil) {
-        NSData *data = self.resumeData;
-        self.resumeData = nil;
-        self.task = [newSession downloadTaskWithResumeData:data];
-    } else {
-        NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
-        request.cachePolicy = NSURLRequestReloadIgnoringLocalCacheData;
-        [request setValue:[NSString stringWithFormat:@"TumanStore-iOS/%@", TSAppVersion()] forHTTPHeaderField:@"User-Agent"];
-        self.task = [newSession downloadTaskWithRequest:request];
-    }
-    [self notify];
-    [self.task resume];
-}
-
-- (void)cancel {
-    if (!self.isDownloading || !self.task) return;
-    self.stage = @"Останавливаю…";
-    self.message = @"";
-    [self notify];
-    __weak typeof(self) weakSelf = self;
-    [self.task cancelByProducingResumeData:^(NSData * _Nullable data) {
-        dispatch_async(dispatch_get_main_queue(), ^{
-            __strong typeof(self) self = weakSelf;
-            if (!self || self.completedURL != nil) return;
-            self.resumeData = data;
-            self.isDownloading = NO;
-            self.stage = @"Загрузка приостановлена";
-            self.message = @"Нажмите «Продолжить загрузку», чтобы докачать файл.";
-            [self.session finishTasksAndInvalidate];
-            self.session = nil;
-            self.task = nil;
-            [self notify];
-        });
+        self.stage = @"";
+        self.message = @"";
+        self.errorText = @"";
+        self.completedURL = nil;
+        self.pendingURL = nil;
+        self.destinationURL = nil;
+        self.pendingVersion = @"";
+        self.expectedSha = @"";
+        self.expectedTotal = 0;
+        self.doneChunks = [NSMutableSet set];
+        self.pendingIndices = [NSMutableArray array];
+        self.totalChunks = 0;
+        self.singleMode = NO;
+        self.cancelled = NO;
+        [self notify];
     }];
 }
 
-- (void)notify {
-    if ([NSThread isMainThread]) {
-        [self.delegate downloadDidUpdate];
-    } else {
-        __weak typeof(self) weakSelf = self;
-        dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf.delegate downloadDidUpdate]; });
-    }
+- (NSString *)partPathForDestination:(NSURL *)destination {
+    return [destination.path stringByAppendingString:@".part"];
 }
 
-- (void)URLSession:(NSURLSession *)session downloadTask:(NSURLSessionDownloadTask *)downloadTask
-    didWriteData:(int64_t)bytesWritten totalBytesWritten:(int64_t)totalBytesWritten
-    totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite {
-    self.downloadedBytes = totalBytesWritten;
-    if (totalBytesExpectedToWrite > 0) {
-        self.totalBytes = totalBytesExpectedToWrite;
-        self.progress = MIN(1.0, MAX(0.0, (double)totalBytesWritten / (double)totalBytesExpectedToWrite));
-    } else if (self.totalBytes > 0) {
-        self.progress = MIN(1.0, (double)totalBytesWritten / (double)self.totalBytes);
-    }
-    NSDate *now = [NSDate date];
-    NSTimeInterval dt = [now timeIntervalSinceDate:self.lastSampleTime];
-    if (dt >= 0.25) {
-        double delta = (double)(totalBytesWritten - self.lastSampleBytes);
-        if (delta >= 0 && dt > 0) {
-            double instant = delta / dt;
-            self.speedBps = self.speedBps <= 0 ? instant : self.speedBps * 0.55 + instant * 0.45;
-        }
-        self.lastSampleTime = now;
-        self.lastSampleBytes = totalBytesWritten;
-        [self notify];
-    }
+- (NSString *)metaPathForDestination:(NSURL *)destination {
+    return [[self partPathForDestination:destination] stringByAppendingString:@".meta"];
 }
 
-- (void)URLSession:(NSURLSession *)session downloadTask:(NSURLSessionDownloadTask *)downloadTask
-    didFinishDownloadingToURL:(NSURL *)location {
-    NSURL *destination = self.destinationURL;
-    if (!destination) {
-        self.moveError = @"Не задан путь сохранения";
-        return;
+- (void)deletePartFilesOnQueue {
+    NSMutableSet<NSString *> *paths = [NSMutableSet set];
+    if (self.partPath.length > 0) [paths addObject:self.partPath];
+    if (self.metaPath.length > 0) [paths addObject:self.metaPath];
+    if (self.destinationURL) {
+        [paths addObject:[self partPathForDestination:self.destinationURL]];
+        [paths addObject:[self metaPathForDestination:self.destinationURL]];
     }
     NSFileManager *fm = [NSFileManager defaultManager];
-    NSError *error = nil;
-    [fm createDirectoryAtURL:destination.URLByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
-    if ([fm fileExistsAtPath:destination.path]) [fm removeItemAtURL:destination error:nil];
-    if (![fm moveItemAtURL:location toURL:destination error:&error]) {
-        error = nil;
-        if (![fm copyItemAtURL:location toURL:destination error:&error]) {
-            self.moveError = [NSString stringWithFormat:@"Не удалось сохранить IPA: %@", error.localizedDescription ?: @"неизвестная ошибка"];
-            return;
-        }
+    for (NSString *path in paths) {
+        if ([[NSFileManager defaultManager] fileExistsAtPath:path]) [fm removeItemAtPath:path error:nil];
     }
-    if (self.expectedSha.length > 0) {
-        NSString *actual = [TSStoreDownloader sha256File:destination];
-        if ([actual.lowercaseString isEqualToString:self.expectedSha.lowercaseString] == NO) {
-            [fm removeItemAtURL:destination error:nil];
-            self.shaError = @"SHA256 не совпал: файл повреждён";
-            return;
-        }
-    }
-    self.completedURL = destination;
-    [[TSStoreModel shared] markDownloadedVersion:self.pendingVersion url:destination];
 }
 
-- (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didCompleteWithError:(NSError *)error {
-    if (self.task != task) return;
-    [session finishTasksAndInvalidate];
-    self.session = nil;
-    self.task = nil;
+- (void)closeFDOnQueue {
+    if (self.fd >= 0) {
+        close(self.fd);
+        self.fd = -1;
+    }
+}
+
+- (void)cancelAllTasksOnQueue {
+    for (TSChunkState *state in self.taskStates.allValues) {
+        [state.task cancel];
+    }
+    [self.taskStates removeAllObjects];
+    [self.activeStates removeAllObjects];
+    [self.pendingIndices removeAllObjects];
+}
+
+- (NSDictionary * _Nullable)readMetaOnQueue {
+    if (self.metaPath.length == 0) return nil;
+    NSData *data = [NSData dataWithContentsOfFile:self.metaPath];
+    if (!data) return nil;
+    id obj = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+    return [obj isKindOfClass:[NSDictionary class]] ? (NSDictionary *)obj : nil;
+}
+
+- (void)writeMetaOnQueue {
+    if (self.metaPath.length == 0 || !self.pendingURL) return;
+    NSArray *sorted = [[self.doneChunks allObjects] sortedArrayUsingComparator:^NSComparisonResult(NSNumber *a, NSNumber *b) {
+        return [a compare:b];
+    }];
+    NSDictionary *meta = @{
+        @"url": self.pendingURL.absoluteString ?: @"",
+        @"total": @(self.totalBytes),
+        @"done": sorted
+    };
+    NSData *data = [NSJSONSerialization dataWithJSONObject:meta options:0 error:nil];
+    if (data) [data writeToFile:self.metaPath options:NSDataWritingAtomic error:nil];
+}
+
+- (BOOL)loadResumeMetaOnQueueForURL:(NSURL *)url destination:(NSURL *)destination
+                             total:(long long *)outTotal done:(NSMutableSet<NSNumber *> *)outDone {
+    NSString *part = [self partPathForDestination:destination];
+    NSString *metaPath = [self metaPathForDestination:destination];
+    NSDictionary *meta = nil;
+    NSData *metaData = [NSData dataWithContentsOfFile:metaPath];
+    if (metaData) {
+        id obj = [NSJSONSerialization JSONObjectWithData:metaData options:0 error:nil];
+        if ([obj isKindOfClass:[NSDictionary class]]) meta = (NSDictionary *)obj;
+    }
+    if (!meta) return NO;
+    if (![[meta[@"url"] description] isEqualToString:url.absoluteString ?: @""]) return NO;
+    long long total = [meta[@"total"] isKindOfClass:[NSNumber class]] ? [meta[@"total"] longLongValue] : 0;
+    if (total <= 0) return NO;
+    NSFileManager *fm = [NSFileManager defaultManager];
+    if (![fm fileExistsAtPath:part]) return NO;
+    NSDictionary *attrs = [fm attributesOfItemAtPath:part error:nil];
+    if ([attrs[NSFileSize] longLongValue] != total) return NO;
+    NSArray *doneArray = [meta[@"done"] isKindOfClass:[NSArray class]] ? meta[@"done"] : nil;
+    if (!doneArray) return NO;
+    long long chunks = (total + TSDownloadChunkSize - 1) / TSDownloadChunkSize;
+    NSMutableSet *done = [NSMutableSet set];
+    for (id item in doneArray) {
+        if (![item isKindOfClass:[NSNumber class]]) continue;
+        NSInteger idx = [item integerValue];
+        if (idx >= 0 && idx < chunks) [done addObject:@(idx)];
+    }
+    if (done.count == 0 || done.count >= chunks) return NO;
+    if (outTotal) *outTotal = total;
+    if (outDone) [outDone addObjectsFromArray:done.allObjects];
+    return YES;
+}
+
+- (long long)doneBytesForChunks:(NSSet<NSNumber *> *)done total:(long long)total {
+    long long bytes = 0;
+    for (NSNumber *num in done) {
+        long long start = (long long)num.integerValue * TSDownloadChunkSize;
+        long long end = MIN(total - 1, start + TSDownloadChunkSize - 1);
+        if (end >= start) bytes += (end - start + 1);
+    }
+    return bytes;
+}
+
+- (BOOL)canResumeDownloadForURL:(NSURL *)url destination:(NSURL *)destination {
+    if (self.isDownloading || self.verifying) return NO;
+    NSMutableSet *done = [NSMutableSet set];
+    return [self loadResumeMetaOnQueueForURL:url destination:destination total:NULL done:done];
+}
+
+- (void)startWithURL:(NSURL *)url destination:(NSURL *)destination
+              sha256:(NSString *)sha256 version:(NSString *)version
+                size:(long long)expectedSize {
+    if (!url || !destination) return;
+    [self.queue addOperationWithBlock:^{
+        if (self.isDownloading || self.verifying) return;
+        [self cancelAllTasksOnQueue];
+        [self closeFDOnQueue];
+        if (self.session) {
+            [self.session invalidateAndCancel];
+            self.session = nil;
+        }
+        self.generation += 1;
+        self.cancelled = NO;
+        self.pendingURL = url;
+        self.destinationURL = destination;
+        self.expectedSha = sha256 ?: @"";
+        self.pendingVersion = version ?: @"";
+        self.expectedTotal = expectedSize > 0 ? expectedSize : 0;
+        self.partPath = [self partPathForDestination:destination];
+        self.metaPath = [self metaPathForDestination:destination];
+        self.errorText = @"";
+        self.completedURL = nil;
+        self.canResume = NO;
+        self.doneChunks = [NSMutableSet set];
+        self.pendingIndices = [NSMutableArray array];
+        self.totalChunks = 0;
+        self.singleMode = NO;
+        self.probeAttempts = 0;
+        self.rangeSupported = NO;
+        self.speedBps = 0;
+        self.speedLastAt = 0;
+        self.speedLastBytes = 0;
+        self.uiLastNotify = 0;
+        self.totalBytes = 0;
+        self.downloadedBytes = 0;
+        self.progress = 0;
+        self.stage = @"Скачивание Femboytt";
+        self.message = @"Подключение к серверу…";
+        self.isDownloading = YES;
+        self.verifying = NO;
+
+        NSFileManager *fm = [NSFileManager defaultManager];
+        [fm createDirectoryAtURL:destination.URLByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
+
+        NSURLSessionConfiguration *config = [NSURLSessionConfiguration defaultSessionConfiguration];
+        config.requestCachePolicy = NSURLRequestReloadIgnoringLocalCacheData;
+        config.timeoutIntervalForRequest = 30;
+        config.timeoutIntervalForResource = 60 * 60;
+        config.HTTPMaximumConnectionsPerHost = TSDownloadParallelLimit + 4;
+        config.URLCache = nil;
+        self.session = [NSURLSession sessionWithConfiguration:config delegate:self delegateQueue:self.queue];
+        [self sendProbeOnQueue];
+        [self notify];
+    }];
+}
+
+- (NSMutableURLRequest *)baseRequestForURL:(NSURL *)url timeout:(NSTimeInterval)timeout {
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url
+                                                           cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                                       timeoutInterval:timeout];
+    [request setValue:@"identity" forHTTPHeaderField:@"Accept-Encoding"];
+    [request setValue:[NSString stringWithFormat:@"TumanStore-iOS/%@", TSAppVersion()] forHTTPHeaderField:@"User-Agent"];
+    return request;
+}
+
+- (void)sendProbeOnQueue {
+    if (!self.session || !self.pendingURL) return;
+    NSMutableURLRequest *request = [self baseRequestForURL:self.pendingURL timeout:20];
+    [request setValue:@"bytes=0-0" forHTTPHeaderField:@"Range"];
+    NSURLSessionDataTask *task = [self.session dataTaskWithRequest:request];
+    TSChunkState *state = [[TSChunkState alloc] init];
+    state.index = -2;
+    state.generation = self.generation;
+    state.task = task;
+    self.taskStates[@(task.taskIdentifier)] = state;
+    [task resume];
+}
+
+- (void)notify {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        id<TSStoreDownloaderDelegate> delegate = self.delegate;
+        if (delegate && [delegate respondsToSelector:@selector(downloadDidUpdate)]) {
+            [delegate downloadDidUpdate];
+        }
+    });
+}
+
+- (void)publishProgressOnQueueForced:(BOOL)force {
+    if (self.cancelled || !self.isDownloading) return;
+    CFTimeInterval now = CACurrentMediaTime();
+    long long got = self.downloadedBytes;
+    if (self.speedLastAt > 0 && now > self.speedLastAt && got >= self.speedLastBytes) {
+        double dt = now - self.speedLastAt;
+        if (dt >= 0.25) {
+            double inst = (double)(got - self.speedLastBytes) / dt;
+            if (inst > 0 && isfinite(inst)) {
+                self.speedBps = self.speedBps <= 0 ? inst : (self.speedBps * 0.72 + inst * 0.28);
+            }
+            self.speedLastAt = now;
+            self.speedLastBytes = got;
+        }
+    } else {
+        self.speedLastAt = now;
+        self.speedLastBytes = got;
+    }
+    long long hint = self.totalBytes > 0 ? self.totalBytes : self.expectedTotal;
+    if (hint > 0) {
+        self.totalBytes = hint;
+        double fraction = MIN(1.0, MAX(0.0, (double)got / (double)hint));
+        self.progress = 0.97 * fraction;
+    }
+    self.stage = @"Скачивание Femboytt";
+    if (!force && now - self.uiLastNotify < 0.12) return;
+    self.uiLastNotify = now;
+    [self notify];
+}
+
+- (void)failDownloadOnQueueWithReason:(NSString *)reason {
+    if (self.cancelled) return;
+    self.generation += 1;
+    self.cancelled = YES;
+    [self cancelAllTasksOnQueue];
+    [self closeFDOnQueue];
+    if (self.session) {
+        [self.session invalidateAndCancel];
+        self.session = nil;
+    }
     self.isDownloading = NO;
+    self.verifying = NO;
+    self.speedBps = 0;
+    BOOL resume = NO;
+    long long total = 0;
+    NSMutableSet *done = [NSMutableSet set];
+    if (self.pendingURL && self.destinationURL && self.totalBytes >= 2LL * 1024LL * 1024LL) {
+        resume = [self loadResumeMetaOnQueueForURL:self.pendingURL destination:self.destinationURL total:&total done:done];
+    }
+    if (resume && total > 0) {
+        long long bytes = [self doneBytesForChunks:done total:total];
+        self.canResume = bytes > 0;
+        if (self.canResume) {
+            self.totalBytes = total;
+            self.downloadedBytes = bytes;
+            self.progress = 0.97 * ((double)bytes / (double)total);
+            self.stage = @"Загрузка прервана";
+            self.message = @"Сеть прервалась. Нажмите «Продолжить загрузку».";
+        }
+    }
+    if (!self.canResume) {
+        [self deletePartFilesOnQueue];
+        self.canResume = NO;
+        self.totalBytes = 0;
+        self.downloadedBytes = 0;
+        self.progress = 0;
+        self.stage = @"Ошибка загрузки";
+        self.message = @"";
+    }
+    NSString *text = reason.length > 0 ? reason : @"ошибка загрузки";
+    self.errorText = text;
+    self.cancelled = NO;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [TSStoreModel shared].lastError = text;
+    });
+    [self notify];
+}
+
+- (void)cancel {
+    [self.queue addOperationWithBlock:^{
+        if (self.verifying) return;
+        if (!self.isDownloading) return;
+        self.generation += 1;
+        self.cancelled = YES;
+        [self cancelAllTasksOnQueue];
+        [self closeFDOnQueue];
+        if (self.session) {
+            [self.session invalidateAndCancel];
+            self.session = nil;
+        }
+        self.isDownloading = NO;
+        self.verifying = NO;
+        self.speedBps = 0;
+        BOOL resume = NO;
+        long long total = 0;
+        NSMutableSet *done = [NSMutableSet set];
+        if (self.pendingURL && self.destinationURL && self.totalBytes >= 2LL * 1024LL * 1024LL) {
+            resume = [self loadResumeMetaOnQueueForURL:self.pendingURL destination:self.destinationURL total:&total done:done];
+        }
+        long long bytes = resume ? [self doneBytesForChunks:done total:total] : 0;
+        if (resume && bytes > 0) {
+            self.canResume = YES;
+            self.totalBytes = total;
+            self.downloadedBytes = bytes;
+            self.progress = 0.97 * ((double)bytes / (double)total);
+            self.stage = @"Загрузка приостановлена";
+            self.message = @"Нажмите «Продолжить загрузку», чтобы докачать файл.";
+            self.errorText = @"";
+        } else {
+            [self deletePartFilesOnQueue];
+            self.canResume = NO;
+            self.totalBytes = 0;
+            self.downloadedBytes = 0;
+            self.progress = 0;
+            self.stage = @"Загрузка остановлена";
+            self.message = @"";
+            self.errorText = @"";
+        }
+        self.cancelled = NO;
+        [self notify];
+    }];
+}
+
+- (void)beginDownloadOnQueueWithTotal:(long long)total {
+    if (self.cancelled) return;
+    if (total <= 0) total = self.expectedTotal;
+    if (total <= 0) {
+        [self failDownloadOnQueueWithReason:@"сервер не сообщил размер файла"];
+        return;
+    }
+    self.totalBytes = total;
+    self.doneChunks = [NSMutableSet set];
+    self.pendingIndices = [NSMutableArray array];
+    self.taskStates = [NSMutableDictionary dictionary];
+    self.activeStates = [NSMutableSet set];
+    self.singleMode = NO;
+    self.progress = 0;
+    self.downloadedBytes = 0;
+    self.speedBps = 0;
+    self.speedLastAt = 0;
+    self.speedLastBytes = 0;
+
+    if (self.rangeSupported && total >= 2LL * 1024LL * 1024LL) {
+        NSMutableSet *done = [NSMutableSet set];
+        long long metaTotal = 0;
+        BOOL resume = [self loadResumeMetaOnQueueForURL:self.pendingURL destination:self.destinationURL total:&metaTotal done:done];
+        if (resume && metaTotal != total) resume = NO;
+        if (resume) {
+            self.doneChunks = done;
+        } else {
+            [self deletePartFilesOnQueue];
+            self.doneChunks = [NSMutableSet set];
+        }
+        self.fd = open(self.partPath.fileSystemRepresentation, O_RDWR | O_CREAT, 0644);
+        if (self.fd < 0) {
+            [self failDownloadOnQueueWithReason:@"не удалось создать файл загрузки"];
+            return;
+        }
+        if (!resume) {
+            if (ftruncate(self.fd, (off_t)total) != 0) {
+                [self failDownloadOnQueueWithReason:@"не удалось выделить место под IPA"];
+                return;
+            }
+        }
+        self.totalChunks = (NSInteger)((total + TSDownloadChunkSize - 1) / TSDownloadChunkSize);
+        for (NSInteger i = 0; i < self.totalChunks; i++) {
+            if (![self.doneChunks containsObject:@(i)]) [self.pendingIndices addObject:@(i)];
+        }
+        if (!resume) [self writeMetaOnQueue];
+        long long already = [self doneBytesForChunks:self.doneChunks total:total];
+        self.downloadedBytes = already;
+        self.totalBytes = total;
+        self.progress = 0.97 * ((double)already / (double)total);
+        self.speedLastAt = CACurrentMediaTime();
+        self.speedLastBytes = already;
+        self.stage = @"Скачивание Femboytt";
+        self.message = @"";
+        self.canResume = NO;
+        if (already >= total) {
+            [self finishDownloadStageOnQueue];
+            return;
+        }
+        [self pumpChunkTasksOnQueue];
+        [self notify];
+    } else {
+        [self deletePartFilesOnQueue];
+        self.singleMode = YES;
+        self.totalChunks = 0;
+        self.fd = open(self.partPath.fileSystemRepresentation, O_RDWR | O_CREAT | O_TRUNC, 0644);
+        if (self.fd < 0) {
+            [self failDownloadOnQueueWithReason:@"не удалось создать файл загрузки"];
+            return;
+        }
+        if (ftruncate(self.fd, (off_t)total) != 0) {
+            [self failDownloadOnQueueWithReason:@"не удалось выделить место под IPA"];
+            return;
+        }
+        self.downloadedBytes = 0;
+        self.progress = 0;
+        self.speedLastAt = CACurrentMediaTime();
+        self.speedLastBytes = 0;
+        self.stage = @"Скачивание Femboytt";
+        self.message = @"";
+        TSChunkState *state = [[TSChunkState alloc] init];
+        state.index = -1;
+        state.start = 0;
+        state.end = total - 1;
+        state.written = 0;
+        state.attempts = 0;
+        state.generation = self.generation;
+        [self.activeStates addObject:state];
+        [self startStateOnQueue:state];
+        [self notify];
+    }
+}
+
+- (void)pumpChunkTasksOnQueue {
+    if (self.cancelled || self.singleMode) return;
+    while ((NSInteger)self.activeStates.count < TSDownloadParallelLimit && self.pendingIndices.count > 0) {
+        NSNumber *num = self.pendingIndices.firstObject;
+        [self.pendingIndices removeObjectAtIndex:0];
+        NSInteger index = num.integerValue;
+        if ([self.doneChunks containsObject:@(index)]) continue;
+        TSChunkState *state = [[TSChunkState alloc] init];
+        state.index = index;
+        state.start = (long long)index * TSDownloadChunkSize;
+        state.end = MIN(self.totalBytes - 1, state.start + TSDownloadChunkSize - 1);
+        state.written = 0;
+        state.attempts = 0;
+        state.generation = self.generation;
+        [self.activeStates addObject:state];
+        [self startStateOnQueue:state];
+    }
+}
+
+- (void)startStateOnQueue:(TSChunkState *)state {
+    if (self.cancelled || !self.session || state.generation != self.generation) return;
+    if (self.fd < 0) return;
+    state.fatal = NO;
+    state.retryable = NO;
+    state.responseError = nil;
+
+    NSMutableURLRequest *request = [self baseRequestForURL:self.pendingURL timeout:30];
+    long long from = state.start + state.written;
+    if (state.index >= 0) {
+        if (from > state.end) {
+            [self markStateCompleteOnQueue:state];
+            return;
+        }
+        [request setValue:[NSString stringWithFormat:@"bytes=%lld-%lld", from, state.end] forHTTPHeaderField:@"Range"];
+    } else {
+        // Single stream fallback (small file or no Range support): retry fresh from byte 0.
+        if (state.written > 0) {
+            state.written = 0;
+            self.downloadedBytes = 0;
+            state.start = 0;
+            if (self.fd >= 0) ftruncate(self.fd, 0);
+            if (self.fd >= 0) ftruncate(self.fd, (off_t)(state.end + 1));
+        }
+    }
+    NSURLSessionDataTask *task = [self.session dataTaskWithRequest:request];
+    state.task = task;
+    self.taskStates[@(task.taskIdentifier)] = state;
+    [task resume];
+}
+
+- (void)markStateCompleteOnQueue:(TSChunkState *)state {
+    if (self.cancelled || state.generation != self.generation) return;
+    [self.taskStates removeObjectForKey:@(state.task.taskIdentifier)];
+    state.task = nil;
+    [self.activeStates removeObject:state];
+    if (state.index >= 0) {
+        [self.doneChunks addObject:@(state.index)];
+        [self writeMetaOnQueue];
+        if ((NSInteger)self.doneChunks.count >= self.totalChunks) {
+            [self finishDownloadStageOnQueue];
+            return;
+        }
+        [self pumpChunkTasksOnQueue];
+        [self notify];
+    } else {
+        [self finishDownloadStageOnQueue];
+    }
+}
+
+- (void)finishDownloadStageOnQueue {
+    [self closeFDOnQueue];
+    if (self.session) {
+        [self.session finishTasksAndInvalidate];
+        self.session = nil;
+    }
+    self.isDownloading = NO;
+    self.verifying = YES;
+    self.canResume = NO;
+    self.progress = 0.98f;
+    self.speedBps = 0;
+    self.stage = @"Проверка IPA";
+    self.message = [NSString stringWithFormat:@"Скачано %@ · проверка SHA256 и подготовка IPA…", TSFormatMB(self.totalBytes)];
+    [self notify];
+
+    NSInteger generation = self.generation;
+    NSString *part = self.partPath;
+    NSString *meta = self.metaPath;
+    NSURL *destination = self.destinationURL;
+    NSString *expected = self.expectedSha;
+    NSString *version = self.pendingVersion;
+    long long total = self.totalBytes;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSString *actual = [TSStoreDownloader sha256File:[NSURL fileURLWithPath:part]];
+        BOOL ok = actual.length > 0;
+        NSString *errorText = nil;
+        if (expected.length > 0 && ![actual.lowercaseString isEqualToString:expected.lowercaseString]) {
+            ok = NO;
+            errorText = @"SHA256 не совпал: файл повреждён";
+        }
+        NSFileManager *fm = [NSFileManager defaultManager];
+        if (ok && destination && [fm fileExistsAtPath:part]) {
+            NSDictionary *attrs = [fm attributesOfItemAtPath:part error:nil];
+            if (total > 0 && [attrs[NSFileSize] longLongValue] != total) {
+                ok = NO;
+                errorText = @"размер IPA не совпал";
+            }
+        } else if (ok) {
+            ok = NO;
+            errorText = @"файл загрузки не найден";
+        }
+        if (!ok) {
+            if (errorText.length == 0) errorText = @"не удалось проверить IPA";
+            [self.queue addOperationWithBlock:^{
+                if (self.generation != generation) return;
+                [fm removeItemAtPath:part error:nil];
+                [fm removeItemAtPath:meta error:nil];
+                self.verifying = NO;
+                self.isDownloading = NO;
+                self.progress = 0;
+                self.totalBytes = 0;
+                self.downloadedBytes = 0;
+                self.stage = @"Ошибка проверки";
+                self.message = @"";
+                self.errorText = errorText;
+                [TSStoreModel shared].lastError = errorText;
+                [self notify];
+            }];
+            return;
+        }
+        [self.queue addOperationWithBlock:^{
+            if (self.generation != generation) return;
+            NSFileManager *manager = [NSFileManager defaultManager];
+            NSError *moveError = nil;
+            [manager createDirectoryAtURL:destination.URLByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
+            if ([manager fileExistsAtPath:destination.path]) [manager removeItemAtURL:destination error:nil];
+            BOOL moved = [manager moveItemAtURL:[NSURL fileURLWithPath:part] toURL:destination error:&moveError];
+            if (!moved) {
+                [manager removeItemAtPath:part error:nil];
+                [manager removeItemAtPath:meta error:nil];
+                NSString *reason = moveError.localizedDescription ?: @"не удалось сохранить IPA";
+                self.verifying = NO;
+                self.isDownloading = NO;
+                self.progress = 0;
+                self.totalBytes = 0;
+                self.downloadedBytes = 0;
+                self.stage = @"Ошибка сохранения";
+                self.message = @"";
+                self.errorText = reason;
+                [TSStoreModel shared].lastError = reason;
+                [self notify];
+                return;
+            }
+            [manager removeItemAtPath:meta error:nil];
+            self.verifying = NO;
+            self.isDownloading = NO;
+            self.canResume = NO;
+            self.progress = 1;
+            self.downloadedBytes = total;
+            self.totalBytes = total;
+            self.speedBps = 0;
+            self.stage = @"Готово";
+            self.message = [NSString stringWithFormat:@"IPA проверен · сохранён: %@", destination.lastPathComponent];
+            self.errorText = @"";
+            self.completedURL = destination;
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [[TSStoreModel shared] markDownloadedVersion:version url:destination];
+                [self notify];
+            });
+        }];
+    });
+}
+
+- (void)handleTaskFailureOnQueue:(TSChunkState *)state reason:(NSString *)reason {
+    if (self.cancelled || state.generation != self.generation) return;
+    if (![self.activeStates containsObject:state]) return;
+    NSInteger maxTries = state.index >= 0 ? 12 : 5;
+    if (state.fatal || state.attempts >= maxTries) {
+        [self failDownloadOnQueueWithReason:reason ?: @"ошибка загрузки"];
+        return;
+    }
+    state.attempts += 1;
+    NSTimeInterval delay = MIN(4.0, 0.4 * (double)state.attempts);
+    if ([reason containsString:@"HTTP 429"]) delay = MAX(delay, 1.5);
+    NSInteger generation = self.generation;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        [self.queue addOperationWithBlock:^{
+            if (self.cancelled || generation != self.generation) return;
+            if (![self.activeStates containsObject:state]) return;
+            [self startStateOnQueue:state];
+        }];
+    });
+}
+
+#pragma mark - NSURLSessionDataDelegate
+
+- (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task
+    willPerformHTTPRedirection:(NSHTTPURLResponse *)response
+                    newRequest:(NSURLRequest *)request
+             completionHandler:(void (^)(NSURLRequest * _Nullable))completionHandler {
+    NSMutableURLRequest *next = [request mutableCopy];
+    NSString *range = [task.originalRequest valueForHTTPHeaderField:@"Range"];
+    if (range.length > 0) [next setValue:range forHTTPHeaderField:@"Range"];
+    [next setValue:@"identity" forHTTPHeaderField:@"Accept-Encoding"];
+    [next setValue:[NSString stringWithFormat:@"TumanStore-iOS/%@", TSAppVersion()] forHTTPHeaderField:@"User-Agent"];
+    completionHandler(next);
+}
+
+- (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)dataTask
+    didReceiveResponse:(NSURLResponse *)response
+     completionHandler:(void (^)(NSURLSessionResponseDisposition disposition))completionHandler {
+    TSChunkState *state = self.taskStates[@(dataTask.taskIdentifier)];
+    if (!state || self.cancelled || state.generation != self.generation) {
+        completionHandler(NSURLSessionResponseCancel);
+        return;
+    }
+    NSInteger status = [response isKindOfClass:[NSHTTPURLResponse class]] ? ((NSHTTPURLResponse *)response).statusCode : 0;
+    NSString *contentRange = nil;
+    if ([response isKindOfClass:[NSHTTPURLResponse class]]) {
+        contentRange = ((NSHTTPURLResponse *)response).allHeaderFields[@"Content-Range"];
+    }
+
+    if (state.index == -2) {
+        long long total = -1;
+        NSString *error = nil;
+        if (status == 206 && contentRange) {
+            NSRange slash = [contentRange rangeOfString:@"/" options:NSBackwardsSearch];
+            if (slash.location != NSNotFound) {
+                NSString *tail = [[contentRange substringFromIndex:slash.location + 1] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+                if (![tail isEqualToString:@"*"]) total = [tail longLongValue];
+            }
+            if (total <= 0) error = @"сервер не сообщил размер файла";
+        } else if (status == 200) {
+            total = response.expectedContentLength;
+            if (total <= 0) total = self.expectedTotal;
+        } else if (status == 403 || status == 408 || status == 429 || status >= 500) {
+            error = [NSString stringWithFormat:@"HTTP %ld", (long)status];
+        } else {
+            error = [NSString stringWithFormat:@"HTTP %ld", (long)status];
+        }
+        self.rangeSupported = (status == 206 && total > 0);
+        [self.taskStates removeObjectForKey:@(dataTask.taskIdentifier)];
+        state.task = nil;
+        completionHandler(NSURLSessionResponseCancel);
+        if (error && self.probeAttempts < 3 && (status == 403 || status == 408 || status == 429 || status >= 500)) {
+            self.probeAttempts += 1;
+            NSTimeInterval delay = 0.5 * self.probeAttempts;
+            NSInteger generation = self.generation;
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+                [self.queue addOperationWithBlock:^{
+                    if (self.cancelled || generation != self.generation) return;
+                    [self sendProbeOnQueue];
+                }];
+            });
+            return;
+        }
+        if (error) {
+            [self failDownloadOnQueueWithReason:[NSString stringWithFormat:@"не удалось подключиться: %@", error]];
+        } else if (total <= 0) {
+            [self failDownloadOnQueueWithReason:@"сервер не сообщил размер файла"];
+        } else {
+            [self beginDownloadOnQueueWithTotal:total];
+        }
+        return;
+    }
+
+    BOOL isSingle = state.index == -1;
+    BOOL statusOk = isSingle ? (status == 200 || status == 206) : (status == 206);
+    if (!statusOk) {
+        NSString *error = [NSString stringWithFormat:@"HTTP %ld", (long)status];
+        if (status == 403 || status == 408 || status == 429 || status >= 500) {
+            state.retryable = YES;
+        } else {
+            state.fatal = YES;
+            if (status == 200 && !isSingle) error = @"сервер не поддерживает загрузку по частям";
+        }
+        state.responseError = error;
+        completionHandler(NSURLSessionResponseCancel);
+        return;
+    }
+    if (!isSingle && contentRange.length > 0) {
+        NSRange space = [contentRange rangeOfString:@" "];
+        NSRange dash = [contentRange rangeOfString:@"-"];
+        if (space.location != NSNotFound && dash.location != NSNotFound && dash.location > space.location) {
+            NSString *startText = [[contentRange substringWithRange:NSMakeRange(space.location + 1, dash.location - space.location - 1)] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+            long long headerStart = [startText longLongValue];
+            long long expectedFrom = state.start + state.written;
+            if (headerStart != expectedFrom) {
+                state.retryable = YES;
+                state.responseError = @"сервер вернул не тот диапазон";
+                completionHandler(NSURLSessionResponseCancel);
+                return;
+            }
+        }
+    }
+    completionHandler(NSURLSessionResponseAllow);
+}
+
+- (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)dataTask didReceiveData:(NSData *)data {
+    TSChunkState *state = self.taskStates[@(dataTask.taskIdentifier)];
+    if (!state || self.cancelled || state.generation != self.generation) return;
+    if (state.index == -2) return;
+    if (self.fd < 0 || data.length == 0) return;
+    off_t offset = (off_t)(state.start + state.written);
+    const uint8_t *bytes = (const uint8_t *)data.bytes;
+    size_t remaining = data.length;
+    size_t done = 0;
+    while (remaining > 0) {
+        ssize_t n = pwrite(self.fd, bytes + done, remaining, offset + (off_t)done);
+        if (n <= 0) {
+            state.retryable = YES;
+            state.responseError = @"ошибка записи файла";
+            [dataTask cancel];
+            return;
+        }
+        done += (size_t)n;
+        remaining -= (size_t)n;
+    }
+    state.written += (long long)data.length;
+    self.downloadedBytes += (long long)data.length;
+    [self publishProgressOnQueueForced:NO];
+}
+
+- (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didCompleteWithError:(nullable NSError *)error {
+    TSChunkState *state = self.taskStates[@(task.taskIdentifier)];
+    if (!state) return;
+    [self.taskStates removeObjectForKey:@(task.taskIdentifier)];
+    state.task = nil;
+    if (self.cancelled || state.generation != self.generation) return;
+
+    if (state.index == -2) {
+        if (!self.activeStates.count) {
+            [self failDownloadOnQueueWithReason:[NSString stringWithFormat:@"не удалось подключиться: %@", error.localizedDescription ?: @"сеть недоступна"]];
+        }
+        return;
+    }
+
+    if (state.fatal || state.retryable) {
+        NSString *reason = state.responseError.length > 0 ? state.responseError : (error.localizedDescription ?: @"ошибка загрузки");
+        [self handleTaskFailureOnQueue:state reason:reason];
+        return;
+    }
+    long long expected = state.end - state.start + 1;
     if (error) {
         if (error.code == NSURLErrorCancelled) {
-            [self notify];
-            return;
-        }
-        if (self.wasResumeAttempt && !self.didRetryFresh && self.pendingURL && self.destinationURL) {
-            self.didRetryFresh = YES;
-            self.wasResumeAttempt = NO;
-            self.resumeData = nil;
-            self.speedBps = 0;
-            [self startWithURL:self.pendingURL destination:self.destinationURL sha256:self.expectedSha version:self.pendingVersion];
-            return;
-        }
-        NSData *data = error.userInfo[NSURLSessionDownloadTaskResumeData];
-        if (data) {
-            self.resumeData = data;
-            self.stage = @"Загрузка прервана";
-            self.message = @"Связь прервалась. Нажмите «Продолжить загрузку».";
+            [self handleTaskFailureOnQueue:state reason:@"загрузка прервана"];
         } else {
-            self.stage = @"Ошибка загрузки";
-            self.message = @"";
+            [self handleTaskFailureOnQueue:state reason:(error.localizedDescription ?: @"ошибка сети")];
         }
-        self.errorText = error.localizedDescription;
-        [TSStoreModel shared].lastError = error.localizedDescription;
-        [self notify];
         return;
     }
-    if (self.moveError.length > 0) {
-        self.errorText = self.moveError;
-        self.stage = @"Ошибка сохранения";
-        [TSStoreModel shared].lastError = self.moveError;
-        [self notify];
+    if (state.written < expected) {
+        [self handleTaskFailureOnQueue:state reason:@"кусок скачан не полностью"];
         return;
     }
-    if (self.shaError.length > 0) {
-        self.errorText = self.shaError;
-        self.stage = @"Ошибка проверки";
-        [TSStoreModel shared].lastError = self.shaError;
-        [self notify];
-        return;
-    }
-    if (self.completedURL != nil) {
-        self.progress = 1;
-        if (self.totalBytes > 0) self.downloadedBytes = self.totalBytes;
-        self.stage = @"Готово";
-        self.message = [NSString stringWithFormat:@"IPA сохранён: %@", [TSStoreModel shared].downloadedName];
-        self.speedBps = 0;
-        [self notify];
-    }
+    [self markStateCompleteOnQueue:state];
 }
 
 + (NSString *)sha256File:(NSURL *)url {

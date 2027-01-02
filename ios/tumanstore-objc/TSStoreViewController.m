@@ -6,28 +6,52 @@ typedef NS_ENUM(NSInteger, TSScreen) {
     TSScreenSettings
 };
 
-@interface TSStoreViewController () <TSStoreDownloaderDelegate>
+@interface TSStoreViewController () <TSStoreDownloaderDelegate, UIGestureRecognizerDelegate>
 @property (nonatomic, strong) TSStoreModel *model;
 @property (nonatomic, strong) TSStoreDownloader *downloader;
+@property (nonatomic, strong) TSLiquidBackdropView *backdrop;
 @property (nonatomic, strong) UIScrollView *scrollView;
 @property (nonatomic, strong) UIStackView *stack;
 @property (nonatomic, assign) TSScreen screen;
 @property (nonatomic, assign) BOOL changelogExpanded;
+@property (nonatomic, assign) BOOL notesExpanded;
+@property (nonatomic, assign) BOOL manifestChecked;
+@property (nonatomic, assign) BOOL manifestOk;
 
-@property (nonatomic, strong) UIView *detailProgressCard;
-@property (nonatomic, strong) UIProgressView *detailProgressBar;
-@property (nonatomic, strong) UILabel *detailStageLabel;
-@property (nonatomic, strong) UILabel *detailPercentLabel;
-@property (nonatomic, strong) UILabel *detailInfoLabel;
-@property (nonatomic, strong) UIButton *detailDownloadButton;
-@property (nonatomic, strong) UIButton *detailSecondaryButton;
-@property (nonatomic, strong) UILabel *detailStatusLabel;
-@property (nonatomic, strong) UILabel *homeVersionLabel;
-@property (nonatomic, strong) UILabel *homeSummaryLabel;
-@property (nonatomic, strong) UILabel *settingsStatusLabel;
-@property (nonatomic, strong) UILabel *settingsNotesLabel;
-@property (nonatomic, strong) UILabel *settingsDiagLabel;
-@property (nonatomic, strong) UIButton *settingsUpdateButton;
+// Home
+@property (nonatomic, strong, nullable) UILabel *homeSubtitleLabel;
+@property (nonatomic, strong, nullable) UILabel *homeChannelLabel;
+@property (nonatomic, strong, nullable) UILabel *homeStatusLabel;
+@property (nonatomic, strong, nullable) UILabel *homeNotesLabel;
+
+// Detail
+@property (nonatomic, strong, nullable) UILabel *detailSubtitleLabel;
+@property (nonatomic, strong, nullable) UILabel *detailChannelLabel;
+@property (nonatomic, strong, nullable) UILabel *detailInstalledChipLabel;
+@property (nonatomic, strong, nullable) UILabel *detailDescriptionLabel;
+@property (nonatomic, strong, nullable) UILabel *detailStatusLabel;
+@property (nonatomic, strong, nullable) UILabel *detailVersionSubLabel;
+@property (nonatomic, strong, nullable) UILabel *detailNotesLabel;
+@property (nonatomic, strong, nullable) UIButton *detailNotesToggle;
+
+// Settings
+@property (nonatomic, strong, nullable) UILabel *settingsStatusLabel;
+@property (nonatomic, strong, nullable) UILabel *settingsNotesLabel;
+@property (nonatomic, strong, nullable) UIButton *settingsUpdateButton;
+@property (nonatomic, strong, nullable) UILabel *settingsDiagLabel;
+@property (nonatomic, strong, nullable) TSGlassSwitch *compactSwitch;
+
+// Shared progress / action button (home or detail)
+@property (nonatomic, strong, nullable) UIView *progressWrap;
+@property (nonatomic, strong, nullable) TSProgressBarView *progressBar;
+@property (nonatomic, strong, nullable) UIView *step1View;
+@property (nonatomic, strong, nullable) UILabel *step1Label;
+@property (nonatomic, strong, nullable) UIView *step2View;
+@property (nonatomic, strong, nullable) UILabel *step2Label;
+@property (nonatomic, strong, nullable) UILabel *stageLabel;
+@property (nonatomic, strong, nullable) UILabel *percentLabel;
+@property (nonatomic, strong, nullable) UILabel *infoLabel;
+@property (nonatomic, strong, nullable) UIButton *primaryButton;
 @end
 
 @implementation TSStoreViewController
@@ -39,23 +63,32 @@ typedef NS_ENUM(NSInteger, TSScreen) {
     self.view.backgroundColor = TSThemeBg();
     self.downloader.delegate = self;
 
+    self.backdrop = [[TSLiquidBackdropView alloc] init];
+    self.backdrop.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:self.backdrop];
+
     self.scrollView = [[UIScrollView alloc] init];
     self.scrollView.translatesAutoresizingMaskIntoConstraints = NO;
     self.scrollView.alwaysBounceVertical = YES;
     self.scrollView.showsVerticalScrollIndicator = NO;
-    self.scrollView.backgroundColor = TSThemeBg();
+    self.scrollView.backgroundColor = UIColor.clearColor;
+    self.scrollView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     [self.view addSubview:self.scrollView];
 
     self.stack = [[UIStackView alloc] init];
     self.stack.axis = UILayoutConstraintAxisVertical;
     self.stack.alignment = UIStackViewAlignmentFill;
-    self.stack.spacing = 14;
+    self.stack.spacing = 0;
     self.stack.translatesAutoresizingMaskIntoConstraints = NO;
     [self.scrollView addSubview:self.stack];
 
     UILayoutGuide *content = self.scrollView.contentLayoutGuide;
     UILayoutGuide *frame = self.scrollView.frameLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
+        [self.backdrop.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+        [self.backdrop.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [self.backdrop.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [self.backdrop.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
         [self.scrollView.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
         [self.scrollView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
         [self.scrollView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
@@ -72,8 +105,14 @@ typedef NS_ENUM(NSInteger, TSScreen) {
     [self.model refreshManifest:^(BOOL ok) {
         __strong typeof(self) self = weakSelf;
         if (!self) return;
+        self.manifestChecked = YES;
+        self.manifestOk = ok;
         if (!ok) self.model.lastError = @"Не удалось проверить обновления";
-        [self refreshDynamicUI];
+        if (self.screen == TSScreenDetail && ok) {
+            [self reloadPreservingScroll];
+        } else {
+            [self refreshDynamicUI];
+        }
     }];
 }
 
@@ -82,12 +121,100 @@ typedef NS_ENUM(NSInteger, TSScreen) {
     [self refreshDynamicUI];
 }
 
-- (void)gap:(CGFloat)height {
-    [self.stack addArrangedSubview:TSSpacer(self.model.compactUI ? height * 0.7 : height)];
-}
+#pragma mark - Layout helpers
 
 - (void)add:(UIView *)view {
     [self.stack addArrangedSubview:view];
+}
+
+- (void)gap:(CGFloat)height {
+    if (height > 0) [self.stack addArrangedSubview:TSSpacer(height)];
+}
+
+- (void)addSectionHeading:(NSString *)title {
+    UIView *wrapper = [[UIView alloc] init];
+    wrapper.translatesAutoresizingMaskIntoConstraints = NO;
+    UILabel *label = TSSection(title);
+    [wrapper addSubview:label];
+    [NSLayoutConstraint activateConstraints:@[
+        [label.topAnchor constraintEqualToAnchor:wrapper.topAnchor constant:6],
+        [label.bottomAnchor constraintEqualToAnchor:wrapper.bottomAnchor constant:-8],
+        [label.leadingAnchor constraintEqualToAnchor:wrapper.leadingAnchor],
+        [label.trailingAnchor constraintEqualToAnchor:wrapper.trailingAnchor]
+    ]];
+    [self.stack addArrangedSubview:wrapper];
+}
+
+- (UIView *)padView:(UIView *)view left:(CGFloat)left right:(CGFloat)right {
+    UIView *box = [[UIView alloc] init];
+    box.translatesAutoresizingMaskIntoConstraints = NO;
+    [box addSubview:view];
+    [NSLayoutConstraint activateConstraints:@[
+        [view.topAnchor constraintEqualToAnchor:box.topAnchor],
+        [view.bottomAnchor constraintEqualToAnchor:box.bottomAnchor],
+        [view.leadingAnchor constraintEqualToAnchor:box.leadingAnchor constant:left],
+        [view.trailingAnchor constraintEqualToAnchor:box.trailingAnchor constant:-right]
+    ]];
+    return box;
+}
+
+- (NSAttributedString *)attributed:(NSString *)text size:(CGFloat)size weight:(UIFontWeight)weight
+                             color:(UIColor *)color lineSpacing:(CGFloat)lineSpacing {
+    NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];
+    style.lineSpacing = lineSpacing;
+    style.lineBreakMode = NSLineBreakByWordWrapping;
+    return [[NSAttributedString alloc] initWithString:text ?: @"" attributes:@{
+        NSFontAttributeName: [UIFont systemFontOfSize:size weight:weight],
+        NSForegroundColorAttributeName: color,
+        NSParagraphStyleAttributeName: style
+    }];
+}
+
+- (void)setAttributedText:(NSString *)text forLabel:(UILabel *)label size:(CGFloat)size
+                    color:(UIColor *)color lineSpacing:(CGFloat)lineSpacing {
+    if (!label) return;
+    label.attributedText = [self attributed:text ?: @"" size:size weight:UIFontWeightRegular color:color lineSpacing:lineSpacing];
+}
+
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer shouldReceiveTouch:(nonnull UITouch *)touch {
+    UIView *view = touch.view;
+    while (view) {
+        if ([view isKindOfClass:[UIControl class]]) return NO;
+        view = view.superview;
+    }
+    return YES;
+}
+
+#pragma mark - Render
+
+- (void)clearRefs {
+    self.homeSubtitleLabel = nil;
+    self.homeChannelLabel = nil;
+    self.homeStatusLabel = nil;
+    self.homeNotesLabel = nil;
+    self.detailSubtitleLabel = nil;
+    self.detailChannelLabel = nil;
+    self.detailInstalledChipLabel = nil;
+    self.detailDescriptionLabel = nil;
+    self.detailStatusLabel = nil;
+    self.detailVersionSubLabel = nil;
+    self.detailNotesLabel = nil;
+    self.detailNotesToggle = nil;
+    self.settingsStatusLabel = nil;
+    self.settingsNotesLabel = nil;
+    self.settingsUpdateButton = nil;
+    self.settingsDiagLabel = nil;
+    self.compactSwitch = nil;
+    self.progressWrap = nil;
+    self.progressBar = nil;
+    self.step1View = nil;
+    self.step1Label = nil;
+    self.step2View = nil;
+    self.step2Label = nil;
+    self.stageLabel = nil;
+    self.percentLabel = nil;
+    self.infoLabel = nil;
+    self.primaryButton = nil;
 }
 
 - (void)render {
@@ -95,21 +222,7 @@ typedef NS_ENUM(NSInteger, TSScreen) {
         [self.stack removeArrangedSubview:view];
         [view removeFromSuperview];
     }
-    self.detailProgressCard = nil;
-    self.detailProgressBar = nil;
-    self.detailStageLabel = nil;
-    self.detailPercentLabel = nil;
-    self.detailInfoLabel = nil;
-    self.detailDownloadButton = nil;
-    self.detailSecondaryButton = nil;
-    self.detailStatusLabel = nil;
-    self.homeVersionLabel = nil;
-    self.homeSummaryLabel = nil;
-    self.settingsStatusLabel = nil;
-    self.settingsNotesLabel = nil;
-    self.settingsDiagLabel = nil;
-    self.settingsUpdateButton = nil;
-    self.stack.spacing = self.model.compactUI ? 10 : 14;
+    [self clearRefs];
     switch (self.screen) {
         case TSScreenHome: [self buildHome]; break;
         case TSScreenDetail: [self buildDetail]; break;
@@ -133,542 +246,526 @@ typedef NS_ENUM(NSInteger, TSScreen) {
     [self.view layoutIfNeeded];
 }
 
+#pragma mark - Content helpers
+
+- (NSString *)tiktokSubtitle {
+    NSString *v = [self.model.manifest.tiktokVersion stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    return [NSString stringWithFormat:@"Мод TikTok %@", v.length > 0 ? v : @"47.9.3"];
+}
+
+- (NSString *)channelLabel {
+    NSString *c = [self.model.manifest.channel stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (c.length == 0 || [c caseInsensitiveCompare:@"beta"] == NSOrderedSame) return @"Release";
+    return c;
+}
+
+- (NSString *)descriptionText {
+    NSString *d = [self.model.manifest.descriptionText stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    return d.length > 0 ? d : [TSManifest fallbackManifest].descriptionText;
+}
+
+- (NSString *)notesText {
+    TSManifest *m = self.model.manifest;
+    NSString *n = [m.notes stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (n.length > 0) return n;
+    if (m.changelog.count > 0) {
+        TSChangelogEntry *entry = m.changelog.firstObject;
+        if (entry && entry.notes.length > 0) return entry.notes;
+    }
+    return [TSManifest fallbackManifest].notes;
+}
+
+- (NSString *)detailDisplayedNotes {
+    NSString *full = [self notesText];
+    if (full.length <= 500 || self.notesExpanded) return full;
+    return [[full substringToIndex:499] stringByAppendingString:@"…"];
+}
+
+- (NSString *)versionStatusText {
+    TSManifest *m = self.model.manifest;
+    if (self.model.downloadedFileURL != nil) {
+        if ([self.model.downloadedVersion isEqualToString:m.version]) {
+            return [NSString stringWithFormat:@"Версия %@ · скачано", m.version];
+        }
+        return [NSString stringWithFormat:@"Версия %@ · доступно обновление", m.version];
+    }
+    if (!self.model.manifestLoaded) return @"Проверяю последнюю версию…";
+    return [NSString stringWithFormat:@"Версия %@ · iOS IPA", m.version];
+}
+
+- (UIView *)accountButtonWithSize:(CGFloat)size {
+    __weak typeof(self) weakSelf = self;
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    button.translatesAutoresizingMaskIntoConstraints = NO;
+    button.backgroundColor = UIColor.clearColor;
+    [button.widthAnchor constraintEqualToConstant:size].active = YES;
+    [button.heightAnchor constraintEqualToConstant:size].active = YES;
+    TSAvatarView *avatar = [[TSAvatarView alloc] initWithSize:size showBadge:self.model.verified showsFrame:NO];
+    avatar.userInteractionEnabled = NO;
+    [button addSubview:avatar];
+    [NSLayoutConstraint activateConstraints:@[
+        [avatar.centerXAnchor constraintEqualToAnchor:button.centerXAnchor],
+        [avatar.centerYAnchor constraintEqualToAnchor:button.centerYAnchor]
+    ]];
+    button.accessibilityLabel = self.model.verified
+        ? [NSString stringWithFormat:@"Подтверждённый аккаунт @%@", self.model.nickname]
+        : @"Войти в аккаунт";
+    [button addAction:[UIAction actionWithHandler:^(__kindof UIAction * _Nonnull act) {
+        [weakSelf openAccount];
+    }] forControlEvents:UIControlEventTouchUpInside];
+    return button;
+}
+
 #pragma mark - Home
 
 - (void)buildHome {
     __weak typeof(self) weakSelf = self;
-    UIButton *accountButton = TSSymbolButton(@"person.crop.circle", @"👤", ^{ [weakSelf openAccount]; });
-    accountButton.accessibilityLabel = @"Аккаунт TumanStore";
-    UIButton *settingsButton = TSSymbolButton(@"gearshape.fill", @"⚙", ^{ [weakSelf switchTo:TSScreenSettings]; });
-    settingsButton.accessibilityLabel = @"Настройки TumanStore";
-
-    UILabel *title = TSLabel(@"TumanStore", 28, UIFontWeightBold, TSThemeOnSurface(), 1, NSTextAlignmentNatural);
-    UILabel *subtitle = TSLabel(@"Магазин приложений · Femboytt", 13, UIFontWeightMedium, TSThemeVariant(), 1, NSTextAlignmentNatural);
+    UILabel *title = TSLabel(@"TumanStore", 30, UIFontWeightMedium, TSThemeOnSurface(), 1, NSTextAlignmentNatural);
+    title.attributedText = [[NSAttributedString alloc] initWithString:@"TumanStore" attributes:@{
+        NSFontAttributeName: [UIFont systemFontOfSize:30 weight:UIFontWeightMedium],
+        NSForegroundColorAttributeName: TSThemeOnSurface(),
+        NSKernAttributeName: @(-0.3)
+    }];
+    UILabel *subtitle = TSLabel(@"Магазин приложений · Femboytt", 13.5, UIFontWeightRegular, TSThemeVariant(), 1, NSTextAlignmentNatural);
+    self.homeSubtitleLabel = subtitle;
     UIStackView *titles = TSVStack(@[title, subtitle], 2, UIStackViewAlignmentFill);
-    UIStackView *header = TSHStack(@[titles, TSFlexSpacer(), accountButton, settingsButton], 10, UIStackViewAlignmentCenter);
+
+    UIButton *settingsButton = TSGlassSymbolButton(@"gearshape.fill", @"⚙", 46, ^{
+        [weakSelf switchTo:TSScreenSettings];
+    });
+    settingsButton.accessibilityLabel = @"Настройки TumanStore";
+    UIView *accountButton = [self accountButtonWithSize:58];
+    UIStackView *header = TSHStack(@[titles, TSFlexSpacer(), settingsButton, accountButton], 8, UIStackViewAlignmentCenter);
     [self add:header];
-    [self gap:4];
+    [self gap:18];
+    [self add:[self buildHomeCard]];
+    [self gap:14];
 
-    if (self.model.verified) {
-        [self add:[self verifiedStrip]];
-    } else {
-        [self add:[self loginPromptCard]];
-    }
-    [self gap:4];
-
-    [self add:TSSection(@"Приложения")];
-    [self add:[self femboyttCard]];
-    [self add:[self otherAppCardWithName:@"Гирлянда для бара"
-                                    desc:@"Светящиеся лампочки поверх нижней панели."
-                                    link:[NSURL URLWithString:@"https://t.me/perekupGLOCK"]]];
-    [self add:[self otherAppCardWithName:@"Переливающиеся ники"
-                                    desc:@"12 градиентных ников, выдаются через badges.json."
-                                    link:[NSURL URLWithString:@"https://raw.githubusercontent.com/noobwin1488-ux/glocktok-badges/main/badges.json"]]];
-    [self gap:4];
-    UILabel *footer = TSLabel([NSString stringWithFormat:@"TumanStore %@ · iOS\nFemboytt для iOS · @glock_tech1", @"0.1"],
-                              12, UIFontWeightRegular, TSThemeOutline(), 0, NSTextAlignmentCenter);
+    NSString *footerText = self.model.verified
+        ? [NSString stringWithFormat:@"Аккаунт @%@ подтверждён. Нажми на иконку сверху справа, чтобы открыть его.", self.model.nickname]
+        : @"Нажми на иконку сверху справа, чтобы войти в аккаунт TumanStore.";
+    UILabel *footer = TSLabel(footerText, 13.5, UIFontWeightRegular, TSThemeVariant(), 0, NSTextAlignmentCenter);
+    footer.attributedText = [self attributed:footerText size:13.5 weight:UIFontWeightRegular color:TSThemeVariant() lineSpacing:2.2];
     [self add:footer];
 }
 
-- (UIView *)loginPromptCard {
-    UIStackView *cardStack = nil;
-    UIView *card = TSCard(&cardStack, 24, TSThemeSurfaceHigh(), YES, UIEdgeInsetsMake(18, 18, 18, 18));
-    [cardStack addArrangedSubview:TSLabel(@"Вход без пароля", 18, UIFontWeightBold, TSThemeOnSurface(), 0, NSTextAlignmentNatural)];
-    [cardStack addArrangedSubview:TSLabel(@"Укажите ник в TikTok, получите код и введите его в магазине. Пароль не нужен — бейдж «Аккаунт подтверждён» выдаётся сразу после ввода кода.", 13, UIFontWeightRegular, TSThemeVariant(), 0, NSTextAlignmentNatural)];
+- (UIView *)buildHomeCard {
     __weak typeof(self) weakSelf = self;
-    [cardStack addArrangedSubview:TSPillButton(@"Войти по коду", YES, 50, ^{ [weakSelf openAccount]; })];
-    return card;
-}
-
-- (UIView *)verifiedStrip {
     UIStackView *cardStack = nil;
-    UIView *card = TSCard(&cardStack, 24, TSThemeSurfaceHigh(), YES, UIEdgeInsetsMake(13, 13, 13, 14));
-    TSAvatarView *avatar = [[TSAvatarView alloc] initWithSize:58 showBadge:YES];
-    UILabel *nick = TSLabel([NSString stringWithFormat:@"Подтверждённый аккаунт @%@", self.model.nickname], 15, UIFontWeightSemibold, TSThemeOnSurface(), 0, NSTextAlignmentNatural);
-    UILabel *sub = TSLabel(@"Рамка профиля: «Золотое затмение»", 12, UIFontWeightRegular, TSThemeVariant(), 0, NSTextAlignmentNatural);
-    UIStackView *texts = TSVStack(@[nick, sub], 3, UIStackViewAlignmentFill);
-    UILabel *arrow = TSLabel(@"›", 22, UIFontWeightMedium, TSThemePrimary(), 1, NSTextAlignmentNatural);
-    UIStackView *row = TSHStack(@[avatar, texts, TSFlexSpacer(), arrow], 12, UIStackViewAlignmentCenter);
-    [cardStack addArrangedSubview:row];
-    card.userInteractionEnabled = YES;
-    [card addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(onAccountTap)]];
-    return card;
-}
+    UIView *card = TSGlassCard(&cardStack, 28, TSThemeSurfaceHigh(), 0xAC / 255.0, UIEdgeInsetsMake(20, 20, 20, 20));
 
-- (UIView *)femboyttCard {
-    UIStackView *cardStack = nil;
-    UIView *card = TSCard(&cardStack, 26, TSThemeSurfaceHigh(), YES, UIEdgeInsetsMake(16, 16, 16, 14));
-    UIImageView *icon = TSAppIconView(62, @"app_icon");
-    UILabel *name = TSLabel(@"Femboytt", 22, UIFontWeightBold, TSThemeOnSurface(), 1, NSTextAlignmentNatural);
-    UILabel *subtitle = TSLabel([NSString stringWithFormat:@"Мод TikTok %@ · iOS", self.model.manifest.tiktokVersion], 12.5, UIFontWeightRegular, TSThemeVariant(), 0, NSTextAlignmentNatural);
-    UILabel *version = TSLabel([NSString stringWithFormat:@"Версия %@ · %@", self.model.manifest.version, self.model.manifest.channel], 12.5, UIFontWeightMedium, TSThemePrimary(), 0, NSTextAlignmentNatural);
-    self.homeVersionLabel = version;
-    UIStackView *titles = TSVStack(@[name, subtitle, version], 2, UIStackViewAlignmentFill);
-    UILabel *arrow = TSLabel(@"›", 24, UIFontWeightMedium, TSThemePrimary(), 1, NSTextAlignmentNatural);
-    UIStackView *row = TSHStack(@[icon, titles, arrow], 14, UIStackViewAlignmentCenter);
-    [cardStack addArrangedSubview:row];
-    cardStack.spacing = 10;
-    UILabel *summary = TSLabel(@"", 12.5, UIFontWeightRegular, TSThemeVariant(), 0, NSTextAlignmentNatural);
-    self.homeSummaryLabel = summary;
-    [cardStack addArrangedSubview:summary];
-    card.userInteractionEnabled = YES;
-    [card addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(onOpenDetail)]];
-    return card;
-}
+    UIImageView *icon = TSAppIconView(58, @"app_icon");
+    UILabel *name = TSLabel(@"Femboytt", 22, UIFontWeightMedium, TSThemeOnSurface(), 1, NSTextAlignmentNatural);
+    UILabel *subtitle = TSLabel([self tiktokSubtitle], 13, UIFontWeightRegular, TSThemeVariant(), 1, NSTextAlignmentNatural);
+    self.homeSubtitleLabel = subtitle;
+    UIStackView *titles = TSVStack(@[name, subtitle], 2, UIStackViewAlignmentFill);
+    UIView *titlesBox = [self padView:titles left:14 right:8];
+    UILabel *channelLabel = nil;
+    UIView *channelChip = TSChipWithLabel([self channelLabel], TSThemeTertiaryContainer(), TSThemeOnTertiaryContainer(), &channelLabel);
+    self.homeChannelLabel = channelLabel;
+    UIStackView *top = TSHStack(@[icon, titlesBox, TSFlexSpacer(), channelChip], 0, UIStackViewAlignmentCenter);
+    [cardStack addArrangedSubview:top];
+    [cardStack addArrangedSubview:TSSpacer(14)];
 
-- (UIView *)otherAppCardWithName:(NSString *)name desc:(NSString *)desc link:(NSURL *)link {
-    UIStackView *cardStack = nil;
-    UIView *card = TSCard(&cardStack, 22, TSThemeSurfaceHigh(), YES, UIEdgeInsetsMake(14, 14, 14, 14));
-    UIView *badge = [[UIView alloc] init];
-    badge.translatesAutoresizingMaskIntoConstraints = NO;
-    badge.backgroundColor = TSThemeSurfaceHighest();
-    badge.layer.cornerRadius = 15;
-    badge.layer.cornerCurve = kCACornerCurveContinuous;
-    [badge.widthAnchor constraintEqualToConstant:48].active = YES;
-    [badge.heightAnchor constraintEqualToConstant:48].active = YES;
-    UILabel *symbol = TSLabel([name hasPrefix:@"Гирлянда"] ? @"✦" : @"✧", 20, UIFontWeightSemibold,
-                              TSThemePrimary(), 1, NSTextAlignmentCenter);
-    [badge addSubview:symbol];
+    UILabel *desc = TSLabel(@"Призрак, подарки, коины, Material 3 и обновления прямо из магазина.", 14, UIFontWeightRegular, TSThemeVariant(), 0, NSTextAlignmentNatural);
+    desc.attributedText = [self attributed:desc.text size:14 weight:UIFontWeightRegular color:TSThemeVariant() lineSpacing:2.8];
+    [cardStack addArrangedSubview:desc];
+    [cardStack addArrangedSubview:TSSpacer(14)];
+
+    UIView *infoBox = TSRoundView(TSThemeSurfaceHighest(), 16);
+    UIStackView *infoStack = [[UIStackView alloc] init];
+    infoStack.axis = UILayoutConstraintAxisVertical;
+    infoStack.alignment = UIStackViewAlignmentFill;
+    infoStack.spacing = 0;
+    infoStack.translatesAutoresizingMaskIntoConstraints = NO;
+    [infoBox addSubview:infoStack];
     [NSLayoutConstraint activateConstraints:@[
-        [symbol.centerXAnchor constraintEqualToAnchor:badge.centerXAnchor],
-        [symbol.centerYAnchor constraintEqualToAnchor:badge.centerYAnchor]
+        [infoStack.topAnchor constraintEqualToAnchor:infoBox.topAnchor constant:12],
+        [infoStack.bottomAnchor constraintEqualToAnchor:infoBox.bottomAnchor constant:-12],
+        [infoStack.leadingAnchor constraintEqualToAnchor:infoBox.leadingAnchor constant:14],
+        [infoStack.trailingAnchor constraintEqualToAnchor:infoBox.trailingAnchor constant:-14]
     ]];
-    UILabel *title = TSLabel(name, 16, UIFontWeightSemibold, TSThemeOnSurface(), 1, NSTextAlignmentNatural);
-    UILabel *sub = TSLabel(desc, 12.5, UIFontWeightRegular, TSThemeVariant(), 0, NSTextAlignmentNatural);
-    UIStackView *texts = TSVStack(@[title, sub], 2, UIStackViewAlignmentFill);
-    UILabel *arrow = TSLabel(@"›", 22, UIFontWeightMedium, TSThemePrimary(), 1, NSTextAlignmentNatural);
-    UIStackView *row = TSHStack(@[badge, texts, arrow], 12, UIStackViewAlignmentCenter);
-    [cardStack addArrangedSubview:row];
+    UILabel *status = TSLabel(@"Проверяю последнюю версию…", 13, UIFontWeightMedium, TSThemePrimary(), 0, NSTextAlignmentNatural);
+    self.homeStatusLabel = status;
+    UILabel *notes = TSLabel(@"", 12.5, UIFontWeightRegular, TSThemeVariant(), 0, NSTextAlignmentNatural);
+    self.homeNotesLabel = notes;
+    [infoStack addArrangedSubview:status];
+    [infoStack addArrangedSubview:TSSpacer(4)];
+    [infoStack addArrangedSubview:notes];
+    [cardStack addArrangedSubview:infoBox];
+    [cardStack addArrangedSubview:TSSpacer(16)];
+
+    [cardStack addArrangedSubview:[self buildProgressBox]];
+    UIButton *button = TSPillButton(@"Скачать", YES, 52, ^{ [weakSelf onPrimaryTapped]; });
+    button.accessibilityLabel = @"Скачать или обновить Femboytt";
+    self.primaryButton = button;
+    [cardStack addArrangedSubview:button];
+    [cardStack addArrangedSubview:TSSpacer(10)];
+
+    UIButton *more = TSPlainButton(@"Описание, версия, что нового и журнал изменений ›", 12.5, UIFontWeightMedium, TSThemePrimary(), ^{
+        [weakSelf openDetail];
+    });
+    more.accessibilityLabel = @"Описание, версия, что нового и журнал изменений";
+    [cardStack addArrangedSubview:more];
+
     card.userInteractionEnabled = YES;
-    TSTapGestureRecognizer *tap = [[TSTapGestureRecognizer alloc] initWithTarget:self action:@selector(onLinkTap:)];
-    tap.url = link;
+    UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(openDetail)];
+    tap.delegate = self;
+    tap.cancelsTouchesInView = NO;
     [card addGestureRecognizer:tap];
     return card;
+}
+
+#pragma mark - Progress box
+
+- (UIView *)buildProgressBox {
+    UIView *wrapper = [[UIView alloc] init];
+    wrapper.translatesAutoresizingMaskIntoConstraints = NO;
+    UIStackView *outer = [[UIStackView alloc] init];
+    outer.axis = UILayoutConstraintAxisVertical;
+    outer.alignment = UIStackViewAlignmentFill;
+    outer.spacing = 0;
+    outer.translatesAutoresizingMaskIntoConstraints = NO;
+    [wrapper addSubview:outer];
+    [NSLayoutConstraint activateConstraints:@[
+        [outer.topAnchor constraintEqualToAnchor:wrapper.topAnchor],
+        [outer.bottomAnchor constraintEqualToAnchor:wrapper.bottomAnchor],
+        [outer.leadingAnchor constraintEqualToAnchor:wrapper.leadingAnchor],
+        [outer.trailingAnchor constraintEqualToAnchor:wrapper.trailingAnchor]
+    ]];
+    self.progressWrap = wrapper;
+
+    UIView *box = TSRoundView(TSThemeSurfaceHighest(), 20);
+    UIStackView *inner = [[UIStackView alloc] init];
+    inner.axis = UILayoutConstraintAxisVertical;
+    inner.alignment = UIStackViewAlignmentFill;
+    inner.spacing = 0;
+    inner.translatesAutoresizingMaskIntoConstraints = NO;
+    [box addSubview:inner];
+    [NSLayoutConstraint activateConstraints:@[
+        [inner.topAnchor constraintEqualToAnchor:box.topAnchor constant:14],
+        [inner.bottomAnchor constraintEqualToAnchor:box.bottomAnchor constant:-14],
+        [inner.leadingAnchor constraintEqualToAnchor:box.leadingAnchor constant:16],
+        [inner.trailingAnchor constraintEqualToAnchor:box.trailingAnchor constant:-16]
+    ]];
+
+    // Two stage chips with an arrow in the middle, equal widths.
+    UIView *steps = [[UIView alloc] init];
+    steps.translatesAutoresizingMaskIntoConstraints = NO;
+    UIView *step1 = TSRoundView([UIColor ts_colorWithHex:0x241C35], 12);
+    UILabel *step1Label = TSLabel(@"1 · Скачивание", 11, UIFontWeightMedium, TSThemeOutline(), 2, NSTextAlignmentCenter);
+    [step1 addSubview:step1Label];
+    UIView *step2 = TSRoundView([UIColor ts_colorWithHex:0x241C35], 12);
+    UILabel *step2Label = TSLabel(@"2 · Проверка IPA", 11, UIFontWeightMedium, TSThemeOutline(), 2, NSTextAlignmentCenter);
+    [step2 addSubview:step2Label];
+    UILabel *arrow = TSLabel(@"→", 12, UIFontWeightRegular, TSThemeOutline(), 1, NSTextAlignmentCenter);
+    [steps addSubview:step1];
+    [steps addSubview:arrow];
+    [steps addSubview:step2];
+    [NSLayoutConstraint activateConstraints:@[
+        [step1.topAnchor constraintEqualToAnchor:steps.topAnchor],
+        [step1.bottomAnchor constraintEqualToAnchor:steps.bottomAnchor],
+        [step1.leadingAnchor constraintEqualToAnchor:steps.leadingAnchor],
+        [step1.widthAnchor constraintEqualToAnchor:step2.widthAnchor],
+        [arrow.leadingAnchor constraintEqualToAnchor:step1.trailingAnchor constant:6],
+        [arrow.trailingAnchor constraintEqualToAnchor:step2.leadingAnchor constant:-6],
+        [arrow.centerYAnchor constraintEqualToAnchor:steps.centerYAnchor],
+        [step2.topAnchor constraintEqualToAnchor:steps.topAnchor],
+        [step2.bottomAnchor constraintEqualToAnchor:steps.bottomAnchor],
+        [step2.trailingAnchor constraintEqualToAnchor:steps.trailingAnchor],
+        [step1Label.topAnchor constraintEqualToAnchor:step1.topAnchor constant:6],
+        [step1Label.bottomAnchor constraintEqualToAnchor:step1.bottomAnchor constant:-6],
+        [step1Label.leadingAnchor constraintEqualToAnchor:step1.leadingAnchor constant:10],
+        [step1Label.trailingAnchor constraintEqualToAnchor:step1.trailingAnchor constant:-10],
+        [step2Label.topAnchor constraintEqualToAnchor:step2.topAnchor constant:6],
+        [step2Label.bottomAnchor constraintEqualToAnchor:step2.bottomAnchor constant:-6],
+        [step2Label.leadingAnchor constraintEqualToAnchor:step2.leadingAnchor constant:10],
+        [step2Label.trailingAnchor constraintEqualToAnchor:step2.trailingAnchor constant:-10]
+    ]];
+    self.step1View = step1;
+    self.step1Label = step1Label;
+    self.step2View = step2;
+    self.step2Label = step2Label;
+    [inner addArrangedSubview:steps];
+    [inner addArrangedSubview:TSSpacer(10)];
+
+    UILabel *stage = TSLabel(@"Скачивание Femboytt", 14.5, UIFontWeightMedium, TSThemeOnSurface(), 0, NSTextAlignmentNatural);
+    UILabel *percent = TSLabel(@"0%", 14.5, UIFontWeightMedium, TSThemePrimary(), 1, NSTextAlignmentRight);
+    [percent setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [percent setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    self.stageLabel = stage;
+    self.percentLabel = percent;
+    UIStackView *titleRow = TSHStack(@[stage, percent], 10, UIStackViewAlignmentCenter);
+    [inner addArrangedSubview:titleRow];
+    [inner addArrangedSubview:TSSpacer(8)];
+
+    TSProgressBarView *bar = [[TSProgressBarView alloc] init];
+    [bar setProgress:0 indeterminate:YES];
+    [bar.heightAnchor constraintEqualToConstant:18].active = YES;
+    self.progressBar = bar;
+    [inner addArrangedSubview:bar];
+    [inner addArrangedSubview:TSSpacer(6)];
+
+    UILabel *info = TSLabel(@"", 12.5, UIFontWeightRegular, TSThemeVariant(), 0, NSTextAlignmentNatural);
+    self.infoLabel = info;
+    [inner addArrangedSubview:info];
+
+    [outer addArrangedSubview:box];
+    [outer addArrangedSubview:TSSpacer(12)];
+    return wrapper;
 }
 
 #pragma mark - Detail
 
 - (void)buildDetail {
     __weak typeof(self) weakSelf = self;
-    UIButton *back = TSSymbolButton(@"chevron.left", @"←", ^{ [weakSelf switchTo:TSScreenHome]; });
+    UIButton *back = TSGlassSymbolButton(@"chevron.left", @"←", 48, ^{
+        [weakSelf switchTo:TSScreenHome];
+    });
     back.accessibilityLabel = @"Назад";
-    UILabel *title = TSLabel(@"Femboytt", 20, UIFontWeightSemibold, TSThemeOnSurface(), 1, NSTextAlignmentNatural);
-    [self add:TSHStack(@[back, title], 12, UIStackViewAlignmentCenter)];
-    [self gap:2];
+    UILabel *topTitle = TSLabel(@"О приложении", 18, UIFontWeightMedium, TSThemeOnSurface(), 1, NSTextAlignmentNatural);
+    UIView *titleBox = [self padView:topTitle left:14 right:0];
+    [titleBox setContentHuggingPriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+    UIView *accountButton = [self accountButtonWithSize:50];
+    UIStackView *topBar = TSHStack(@[back, titleBox, accountButton], 0, UIStackViewAlignmentCenter);
+    [self add:topBar];
+    [self gap:18];
 
-    UIImageView *icon = TSAppIconView(78, @"app_icon");
-    UILabel *name = TSLabel(@"Femboytt", 25, UIFontWeightBold, TSThemeOnSurface(), 1, NSTextAlignmentNatural);
-    UILabel *subtitle = TSLabel([NSString stringWithFormat:@"Мод TikTok %@", self.model.manifest.tiktokVersion],
-                                13, UIFontWeightMedium, TSThemeVariant(), 0, NSTextAlignmentNatural);
-    UIStackView *chips = TSHStack(@[
-        TSChip([NSString stringWithFormat:@"v%@", self.model.manifest.version], TSThemePrimaryContainer(), TSThemeOnPrimaryContainer()),
-        TSChip(self.model.manifest.channel, TSThemeTertiaryContainer(), TSThemeOnSurface()),
-        TSChip(@"iOS IPA", TSThemeSecondaryContainer(), TSThemeOnSecondaryContainer()),
-        TSFlexSpacer()
-    ], 6, UIStackViewAlignmentCenter);
-    UIStackView *texts = TSVStack(@[name, subtitle, chips], 6, UIStackViewAlignmentFill);
-    UIStackView *heroRow = TSHStack(@[icon, texts], 14, UIStackViewAlignmentTop);
-    UIStackView *heroStack = nil;
-    UIView *hero = TSCard(&heroStack, 26, TSThemeSurfaceHigh(), YES, UIEdgeInsetsMake(18, 18, 18, 18));
-    [heroStack addArrangedSubview:heroRow];
+    UIImageView *icon = TSAppIconView(96, @"app_icon");
+    UILabel *name = TSLabel(@"Femboytt", 26, UIFontWeightMedium, TSThemeOnSurface(), 1, NSTextAlignmentNatural);
+    UILabel *subtitle = TSLabel([self tiktokSubtitle], 14, UIFontWeightRegular, TSThemeVariant(), 0, NSTextAlignmentNatural);
+    self.detailSubtitleLabel = subtitle;
+    UILabel *channelLabel = nil;
+    UIView *channelChip = TSChipWithLabel([self channelLabel], TSThemeTertiaryContainer(), TSThemeOnTertiaryContainer(), &channelLabel);
+    self.detailChannelLabel = channelLabel;
+    UILabel *installedLabel = nil;
+    UIView *installedChip = TSChipWithLabel(@"Не скачано", TSThemeSecondaryContainer(), TSThemeOnSecondaryContainer(), &installedLabel);
+    self.detailInstalledChipLabel = installedLabel;
+    UIStackView *chips = TSHStack(@[channelChip, installedChip, TSFlexSpacer()], 8, UIStackViewAlignmentCenter);
+    UIStackView *heroText = TSVStack(@[name, TSSpacer(2), subtitle, TSSpacer(8), chips], 0, UIStackViewAlignmentFill);
+    UIView *heroTextBox = [self padView:heroText left:16 right:0];
+    UIStackView *hero = TSHStack(@[icon, heroTextBox, TSFlexSpacer()], 0, UIStackViewAlignmentCenter);
     [self add:hero];
-    [self gap:0];
+    [self gap:18];
 
-    UIStackView *progressStack = nil;
-    UIView *progressCard = TSCard(&progressStack, 20, TSThemeSurfaceHigh(), YES, UIEdgeInsetsMake(14, 16, 14, 16));
-    progressStack.spacing = 7;
-    UILabel *stageLabel = TSLabel(@"Скачивание Femboytt", 13, UIFontWeightSemibold, TSThemePrimary(), 0, NSTextAlignmentNatural);
-    UILabel *percentLabel = TSLabel(@"0%", 13, UIFontWeightSemibold, TSThemePrimary(), 1, NSTextAlignmentRight);
-    [percentLabel setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
-    UIStackView *topRow = TSHStack(@[stageLabel, TSFlexSpacer(), percentLabel], 8, UIStackViewAlignmentCenter);
-    UIProgressView *bar = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
-    bar.translatesAutoresizingMaskIntoConstraints = NO;
-    bar.trackTintColor = TSThemeOutlineVariant();
-    bar.progressTintColor = TSThemePrimary();
-    bar.layer.cornerRadius = 4;
-    bar.clipsToBounds = YES;
-    [bar.heightAnchor constraintEqualToConstant:8].active = YES;
-    UILabel *infoLabel = TSLabel(@"", 12, UIFontWeightRegular, TSThemeVariant(), 0, NSTextAlignmentNatural);
-    [progressStack addArrangedSubview:topRow];
-    [progressStack addArrangedSubview:bar];
-    [progressStack addArrangedSubview:infoLabel];
-    self.detailProgressCard = progressCard;
-    self.detailProgressBar = bar;
-    self.detailStageLabel = stageLabel;
-    self.detailPercentLabel = percentLabel;
-    self.detailInfoLabel = infoLabel;
-    [self add:progressCard];
+    [self add:[self buildProgressBox]];
+    UIButton *button = TSPillButton(@"Скачать", YES, 52, ^{ [weakSelf onPrimaryTapped]; });
+    button.accessibilityLabel = @"Скачать или обновить Femboytt";
+    self.primaryButton = button;
+    [self add:button];
+    [self gap:18];
 
-    UIButton *downloadButton = TSPillButton(@"Скачать", YES, 52, ^{ [weakSelf onDownloadTapped]; });
-    downloadButton.accessibilityLabel = @"Скачать или обновить Femboytt";
-    self.detailDownloadButton = downloadButton;
-    [self add:downloadButton];
-
-    UIButton *secondary = TSPillButton(@"Скачать заново", NO, 46, ^{ [weakSelf onSecondaryTapped]; });
-    secondary.accessibilityLabel = @"Дополнительное действие с IPA";
-    self.detailSecondaryButton = secondary;
-    [self add:secondary];
-    [self gap:0];
-
-    [self add:TSSection(@"Версия")];
-    UIStackView *versionStack = nil;
-    UIView *versionCard = TSCard(&versionStack, 20, TSThemeSurfaceHigh(), YES, UIEdgeInsetsMake(18, 18, 18, 18));
-    UILabel *status = TSLabel(@"Проверяю последнюю версию…", 14, UIFontWeightSemibold, TSThemePrimary(), 0, NSTextAlignmentNatural);
-    self.detailStatusLabel = status;
-    UILabel *statusSub = TSLabel([NSString stringWithFormat:@"Канал: %@ · установка через TrollStore, ESign, Sideloadly или AltStore", self.model.manifest.channel],
-                                 12.5, UIFontWeightRegular, TSThemeVariant(), 0, NSTextAlignmentNatural);
-    [versionStack addArrangedSubview:status];
-    [versionStack addArrangedSubview:statusSub];
-    [self add:versionCard];
-
-    [self add:TSSection(@"Описание")];
+    [self addSectionHeading:@"Описание"];
     UIStackView *descStack = nil;
-    UIView *descCard = TSCard(&descStack, 20, TSThemeSurfaceHigh(), YES, UIEdgeInsetsMake(18, 18, 18, 18));
-    UILabel *desc = TSLabel(self.model.manifest.descriptionText, 14, UIFontWeightRegular, TSThemeVariant(), 0, NSTextAlignmentNatural);
-    NSMutableParagraphStyle *spacing = [[NSMutableParagraphStyle alloc] init];
-    spacing.lineSpacing = 3;
-    desc.attributedText = [[NSAttributedString alloc] initWithString:self.model.manifest.descriptionText attributes:@{
-        NSFontAttributeName: [UIFont systemFontOfSize:14],
-        NSForegroundColorAttributeName: TSThemeVariant(),
-        NSParagraphStyleAttributeName: spacing
-    }];
+    UIView *descCard = TSGlassCard(&descStack, 20, TSThemeSurfaceHigh(), 0xA0 / 255.0, UIEdgeInsetsMake(16, 18, 16, 18));
+    UILabel *desc = TSLabel(@"", 14.5, UIFontWeightRegular, TSThemeVariant(), 0, NSTextAlignmentNatural);
+    self.detailDescriptionLabel = desc;
     [descStack addArrangedSubview:desc];
     [self add:descCard];
+    [self gap:14];
 
-    [self add:TSSection(@"Что нового")];
+    [self addSectionHeading:@"Версия"];
+    UIStackView *versionStack = nil;
+    UIView *versionCard = TSGlassCard(&versionStack, 20, TSThemeSurfaceHigh(), 0xA0 / 255.0, UIEdgeInsetsMake(16, 18, 16, 18));
+    UILabel *status = TSLabel(@"Проверяю последнюю версию…", 14, UIFontWeightMedium, TSThemePrimary(), 0, NSTextAlignmentNatural);
+    self.detailStatusLabel = status;
+    UILabel *versionSub = TSLabel(@"", 12.5, UIFontWeightRegular, TSThemeVariant(), 0, NSTextAlignmentNatural);
+    self.detailVersionSubLabel = versionSub;
+    [versionStack addArrangedSubview:status];
+    [versionStack addArrangedSubview:TSSpacer(4)];
+    [versionStack addArrangedSubview:versionSub];
+    [self add:versionCard];
+    [self gap:14];
+
+    [self addSectionHeading:@"Что нового"];
     UIStackView *notesStack = nil;
-    UIView *notesCard = TSCard(&notesStack, 20, TSThemeSurfaceHigh(), YES, UIEdgeInsetsMake(18, 18, 18, 18));
-    [notesStack addArrangedSubview:TSLabel(self.model.manifest.notes, 14, UIFontWeightRegular, TSThemeVariant(), 0, NSTextAlignmentNatural)];
+    UIView *notesCard = TSGlassCard(&notesStack, 20, TSThemeSurfaceHigh(), 0xA0 / 255.0, UIEdgeInsetsMake(16, 18, 16, 18));
+    UILabel *notes = TSLabel(@"", 14, UIFontWeightRegular, TSThemeVariant(), 0, NSTextAlignmentNatural);
+    self.detailNotesLabel = notes;
+    [notesStack addArrangedSubview:notes];
+    UIButton *notesToggle = TSPlainButton(@"Показать полностью", 13, UIFontWeightMedium, TSThemePrimary(), ^{
+        __strong typeof(self) self = weakSelf;
+        if (!self) return;
+        self.notesExpanded = !self.notesExpanded;
+        [self refreshDynamicUI];
+    });
+    notesToggle.contentEdgeInsets = UIEdgeInsetsMake(8, 0, 0, 8);
+    notesToggle.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+    notesToggle.accessibilityLabel = @"Показать полный список изменений";
+    self.detailNotesToggle = notesToggle;
+    [notesStack addArrangedSubview:notesToggle];
     [self add:notesCard];
+    [self gap:14];
 
-    [self add:TSSection(@"Журнал изменений")];
-    UIStackView *logStack = nil;
-    UIView *logCard = TSCard(&logStack, 20, TSThemeSurfaceHigh(), YES, UIEdgeInsetsMake(18, 18, 18, 18));
+    [self addSectionHeading:@"Журнал изменений"];
+    UIStackView *logCardStack = nil;
+    UIView *logCard = TSGlassCard(&logCardStack, 20, TSThemeSurfaceHigh(), 0xA0 / 255.0, UIEdgeInsetsMake(16, 18, 16, 18));
+    UIStackView *logList = TSVStack(@[], 0, UIStackViewAlignmentFill);
     NSArray<TSChangelogEntry *> *entries = self.model.manifest.changelog;
+    if (entries.count == 0) entries = [TSManifest fallbackManifest].changelog;
     NSUInteger limit = self.changelogExpanded ? entries.count : MIN((NSUInteger)3, entries.count);
     for (NSUInteger i = 0; i < limit; i++) {
         TSChangelogEntry *entry = entries[i];
-        NSString *label = entry.version ?: @"";
+        NSString *labelText = entry.version ?: @"";
         if (entry.channel.length > 0) {
-            label = label.length == 0 ? entry.channel : [NSString stringWithFormat:@"%@ · %@", label, entry.channel];
+            labelText = labelText.length == 0 ? entry.channel : [NSString stringWithFormat:@"%@ · %@", labelText, entry.channel];
         }
-        UILabel *v = TSLabel(label, 14, UIFontWeightSemibold, TSThemePrimary(), 0, NSTextAlignmentNatural);
+        UILabel *v = TSLabel(labelText, 14, UIFontWeightMedium, TSThemePrimary(), 0, NSTextAlignmentNatural);
         UILabel *t = TSLabel(entry.notes ?: @"", 13.5, UIFontWeightRegular, TSThemeVariant(), 0, NSTextAlignmentNatural);
-        [logStack addArrangedSubview:TSVStack(@[v, t], 3, UIStackViewAlignmentFill)];
-        if (i + 1 < limit) [logStack addArrangedSubview:TSSpacer(6)];
+        t.attributedText = [self attributed:entry.notes ?: @"" size:13.5 weight:UIFontWeightRegular color:TSThemeVariant() lineSpacing:2.5];
+        UIStackView *entryStack = TSVStack(@[v, t], 2, UIStackViewAlignmentFill);
+        UIView *entryView = [[UIView alloc] init];
+        entryView.translatesAutoresizingMaskIntoConstraints = NO;
+        [entryView addSubview:entryStack];
+        [NSLayoutConstraint activateConstraints:@[
+            [entryStack.topAnchor constraintEqualToAnchor:entryView.topAnchor constant:8],
+            [entryStack.bottomAnchor constraintEqualToAnchor:entryView.bottomAnchor constant:-8],
+            [entryStack.leadingAnchor constraintEqualToAnchor:entryView.leadingAnchor],
+            [entryStack.trailingAnchor constraintEqualToAnchor:entryView.trailingAnchor]
+        ]];
+        [logList addArrangedSubview:entryView];
     }
     if (entries.count > 3) {
-        [logStack addArrangedSubview:TSSpacer(4)];
         NSString *toggleTitle = self.changelogExpanded
             ? @"Свернуть журнал"
             : [NSString stringWithFormat:@"Показать все (%lu)", (unsigned long)entries.count];
-        [logStack addArrangedSubview:TSPillButton(toggleTitle, NO, 42, ^{
+        UIButton *toggle = TSPlainButton(toggleTitle, 13, UIFontWeightMedium, TSThemePrimary(), ^{
             __strong typeof(self) self = weakSelf;
             if (!self) return;
             self.changelogExpanded = !self.changelogExpanded;
             [self reloadPreservingScroll];
-        })];
+        });
+        toggle.contentEdgeInsets = UIEdgeInsetsMake(10, 8, 4, 8);
+        [logList addArrangedSubview:toggle];
     }
+    [logCardStack addArrangedSubview:logList];
     [self add:logCard];
+    [self gap:14];
 
-    [self add:TSSection(@"Разработчик")];
+    [self addSectionHeading:@"Разработчик"];
     UIStackView *devStack = nil;
-    UIView *devCard = TSCard(&devStack, 20, TSThemeSurfaceHigh(), YES, UIEdgeInsetsMake(14, 14, 14, 14));
-    UIView *avatar = [[UIView alloc] init];
-    avatar.translatesAutoresizingMaskIntoConstraints = NO;
-    avatar.backgroundColor = TSThemePrimaryContainer();
-    avatar.layer.cornerRadius = 23;
+    UIView *devCard = TSGlassCard(&devStack, 20, TSThemeSurfaceHigh(), 0xA0 / 255.0, UIEdgeInsetsMake(14, 16, 14, 16));
+    UIView *avatar = TSRoundView(TSThemePrimaryContainer(), 23);
     [avatar.widthAnchor constraintEqualToConstant:46].active = YES;
     [avatar.heightAnchor constraintEqualToConstant:46].active = YES;
-    UILabel *g = TSLabel(@"G", 18, UIFontWeightSemibold, TSThemeOnPrimaryContainer(), 1, NSTextAlignmentCenter);
+    UILabel *g = TSLabel(@"G", 18, UIFontWeightMedium, TSThemeOnPrimaryContainer(), 1, NSTextAlignmentCenter);
     [avatar addSubview:g];
     [NSLayoutConstraint activateConstraints:@[
         [g.centerXAnchor constraintEqualToAnchor:avatar.centerXAnchor],
         [g.centerYAnchor constraintEqualToAnchor:avatar.centerYAnchor]
     ]];
-    UILabel *devName = TSLabel(@"@glock_tech1", 15, UIFontWeightSemibold, TSThemeOnSurface(), 0, NSTextAlignmentNatural);
+    UILabel *devName = TSLabel(@"@glock_tech1", 15, UIFontWeightMedium, TSThemeOnSurface(), 1, NSTextAlignmentNatural);
     UILabel *devRole = TSLabel(@"Разработчик Femboytt · Telegram t.me/perekupGLOCK", 12.5, UIFontWeightRegular, TSThemeVariant(), 0, NSTextAlignmentNatural);
-    UIStackView *devTexts = TSVStack(@[devName, devRole], 2, UIStackViewAlignmentFill);
-    UILabel *devArrow = TSLabel(@"›", 22, UIFontWeightMedium, TSThemePrimary(), 1, NSTextAlignmentNatural);
-    UIStackView *devRow = TSHStack(@[avatar, devTexts, devArrow], 12, UIStackViewAlignmentCenter);
+    devRole.attributedText = [self attributed:devRole.text size:12.5 weight:UIFontWeightRegular color:TSThemeVariant() lineSpacing:2];
+    UIStackView *devTexts = TSVStack(@[devName, TSSpacer(2), devRole], 0, UIStackViewAlignmentFill);
+    UIView *devTextBox = [self padView:devTexts left:12 right:8];
+    [devTextBox setContentHuggingPriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+    UILabel *arrow = TSLabel(@"›", 22, UIFontWeightRegular, TSThemePrimary(), 1, NSTextAlignmentNatural);
+    UIStackView *devRow = TSHStack(@[avatar, devTextBox, arrow], 0, UIStackViewAlignmentCenter);
     [devStack addArrangedSubview:devRow];
     devCard.userInteractionEnabled = YES;
     TSTapGestureRecognizer *devTap = [[TSTapGestureRecognizer alloc] initWithTarget:self action:@selector(onLinkTap:)];
     devTap.url = [NSURL URLWithString:@"https://t.me/perekupGLOCK"];
+    devTap.delegate = self;
     [devCard addGestureRecognizer:devTap];
     [self add:devCard];
 }
 
-- (BOOL)fileIsCurrent {
-    return self.model.downloadedFileURL != nil && [self.model.downloadedVersion isEqualToString:self.model.manifest.version];
-}
-
-- (void)updateDetailDynamic {
-    if (!self.detailProgressCard) return;
-    BOOL active = self.downloader.isDownloading || self.downloader.resumeData != nil
-        || self.downloader.progress > 0 || self.downloader.stage.length > 0;
-    self.detailProgressCard.hidden = !active;
-    if (active) {
-        [self.detailProgressBar setProgress:(float)self.downloader.progress animated:NO];
-        self.detailPercentLabel.text = [NSString stringWithFormat:@"%d%%", (int)llround(self.downloader.progress * 100)];
-        if (self.downloader.isDownloading) {
-            self.detailStageLabel.text = @"Скачивание Femboytt";
-            NSString *got = TSFormatBytes(self.downloader.downloadedBytes);
-            NSString *total = self.downloader.totalBytes > 0 ? TSFormatBytes(self.downloader.totalBytes) : @"…";
-            NSMutableArray<NSString *> *parts = [NSMutableArray arrayWithObjects:
-                [NSString stringWithFormat:@"%@ / %@", got, total],
-                TSFormatSpeed(self.downloader.speedBps), nil];
-            if (self.downloader.totalBytes > 0 && self.downloader.downloadedBytes < self.downloader.totalBytes
-                && self.downloader.speedBps > 0) {
-                double remain = (double)(self.downloader.totalBytes - self.downloader.downloadedBytes) / self.downloader.speedBps;
-                [parts addObject:[NSString stringWithFormat:@"осталось %@", TSFormatETA(remain)]];
-            }
-            self.detailInfoLabel.text = [parts componentsJoinedByString:@" · "];
-            self.detailInfoLabel.textColor = TSThemeVariant();
-        } else if (self.downloader.errorText.length > 0) {
-            self.detailStageLabel.text = self.downloader.stage.length == 0 ? @"Ошибка загрузки" : self.downloader.stage;
-            self.detailInfoLabel.text = self.downloader.errorText;
-            self.detailInfoLabel.textColor = TSThemeError();
-        } else {
-            self.detailStageLabel.text = self.downloader.stage.length == 0 ? @"Загрузка" : self.downloader.stage;
-            self.detailInfoLabel.text = self.downloader.message;
-            self.detailInfoLabel.textColor = TSThemeVariant();
-        }
-    }
-    if (self.detailStatusLabel) self.detailStatusLabel.text = [self detailStatusText];
-    if (self.detailDownloadButton) {
-        NSString *title;
-        if (self.downloader.isDownloading) {
-            title = @"Остановить загрузку";
-        } else if (self.downloader.resumeData != nil) {
-            title = @"Продолжить загрузку";
-        } else if ([self fileIsCurrent]) {
-            title = @"Поделиться IPA";
-        } else if (self.model.downloadedFileURL != nil && self.model.downloadedVersion.length > 0
-                   && ![self.model.downloadedVersion isEqualToString:self.model.manifest.version]) {
-            title = [NSString stringWithFormat:@"Обновить до %@", self.model.manifest.version];
-        } else {
-            title = [NSString stringWithFormat:@"Скачать %@", self.model.manifest.version];
-        }
-        [self.detailDownloadButton setTitle:title forState:UIControlStateNormal];
-    }
-    if (self.detailSecondaryButton) {
-        if (self.model.downloadedFileURL != nil && !self.downloader.isDownloading) {
-            self.detailSecondaryButton.hidden = NO;
-            if ([self fileIsCurrent]) {
-                [self.detailSecondaryButton setTitle:@"Скачать заново" forState:UIControlStateNormal];
-            } else {
-                [self.detailSecondaryButton setTitle:[NSString stringWithFormat:@"Поделиться IPA %@", self.model.downloadedVersion] forState:UIControlStateNormal];
-            }
-        } else {
-            self.detailSecondaryButton.hidden = YES;
-        }
-    }
-}
-
-- (NSString *)detailStatusText {
-    TSManifest *manifest = self.model.manifest;
-    if (self.downloader.isDownloading) {
-        return [NSString stringWithFormat:@"Скачивание Femboytt %@… %d%%", manifest.version, (int)llround(self.downloader.progress * 100)];
-    }
-    if (self.model.downloadedFileURL != nil) {
-        if ([self.model.downloadedVersion isEqualToString:manifest.version]) {
-            return [NSString stringWithFormat:@"Femboytt %@ скачан · IPA готов к установке", manifest.version];
-        }
-        return [NSString stringWithFormat:@"Скачан Femboytt %@ · доступно обновление до %@", self.model.downloadedVersion, manifest.version];
-    }
-    if (self.model.manifestLoaded) {
-        return [NSString stringWithFormat:@"Версия %@ · %@ · iOS IPA", manifest.version, manifest.channel];
-    }
-    return @"Проверяю последнюю версию…";
-}
-
-- (void)onDownloadTapped {
-    if (self.downloader.isDownloading) {
-        [self.downloader cancel];
-        [self refreshDynamicUI];
-        return;
-    }
-    if (self.downloader.resumeData != nil) {
-        [self.downloader startWithURL:self.model.manifest.url
-                          destination:self.model.downloadDestination
-                               sha256:self.model.manifest.sha256
-                              version:self.model.manifest.version];
-        [self refreshDynamicUI];
-        return;
-    }
-    if ([self fileIsCurrent]) {
-        [self shareIPA];
-        return;
-    }
-    [self startFreshDownload];
-}
-
-- (void)startFreshDownload {
-    [self.downloader reset];
-    [self.downloader startWithURL:self.model.manifest.url
-                      destination:self.model.downloadDestination
-                           sha256:self.model.manifest.sha256
-                          version:self.model.manifest.version];
-    [self refreshDynamicUI];
-}
-
-- (void)onSecondaryTapped {
-    if ([self fileIsCurrent]) {
-        [self startFreshDownload];
-    } else if (self.model.downloadedFileURL != nil) {
-        [self shareIPA];
-    }
-}
-
-- (void)shareIPA {
-    NSURL *url = self.model.downloadedFileURL;
-    if (!url) return;
-    UIActivityViewController *activity = [[UIActivityViewController alloc] initWithActivityItems:@[url] applicationActivities:nil];
-    if (activity.popoverPresentationController) {
-        activity.popoverPresentationController.sourceView = self.view;
-        activity.popoverPresentationController.sourceRect = CGRectMake(self.view.bounds.size.width / 2, self.view.bounds.size.height / 2, 1, 1);
-    }
-    [self presentViewController:activity animated:YES completion:nil];
+- (void)openDetail {
+    self.notesExpanded = NO;
+    self.changelogExpanded = NO;
+    [self switchTo:TSScreenDetail];
 }
 
 #pragma mark - Settings
 
 - (void)buildSettings {
     __weak typeof(self) weakSelf = self;
-    UIButton *back = TSSymbolButton(@"chevron.left", @"←", ^{ [weakSelf switchTo:TSScreenHome]; });
+    UIButton *back = TSGlassSymbolButton(@"chevron.left", @"←", 48, ^{
+        [weakSelf switchTo:TSScreenHome];
+    });
     back.accessibilityLabel = @"Назад";
-    UILabel *title = TSLabel(@"Настройки", 20, UIFontWeightSemibold, TSThemeOnSurface(), 1, NSTextAlignmentNatural);
-    [self add:TSHStack(@[back, title], 12, UIStackViewAlignmentCenter)];
-    [self gap:2];
+    UILabel *title = TSLabel(@"Настройки", 20, UIFontWeightMedium, TSThemeOnSurface(), 1, NSTextAlignmentNatural);
+    UIView *titleBox = [self padView:title left:14 right:0];
+    [titleBox setContentHuggingPriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+    UIStackView *topBar = TSHStack(@[back, titleBox, TSFlexSpacer()], 0, UIStackViewAlignmentCenter);
+    [self add:topBar];
+    [self gap:16];
 
-    [self add:TSSection(@"Вид")];
+    [self addSectionHeading:@"Вид"];
     UIStackView *lookStack = nil;
-    UIView *lookCard = TSCard(&lookStack, 20, TSThemeSurfaceHigh(), YES, UIEdgeInsetsMake(14, 18, 14, 18));
+    UIView *lookCard = TSGlassCard(&lookStack, 20, TSThemeSurfaceHigh(), 0xA0 / 255.0, UIEdgeInsetsMake(14, 18, 14, 18));
     UILabel *compactLabel = TSLabel(@"Компактный интерфейс", 15, UIFontWeightMedium, TSThemeOnSurface(), 0, NSTextAlignmentNatural);
-    UISwitch *toggle = [[UISwitch alloc] init];
-    toggle.translatesAutoresizingMaskIntoConstraints = NO;
-    toggle.onTintColor = TSThemePrimary();
-    toggle.on = self.model.compactUI;
-    [toggle addAction:[UIAction actionWithHandler:^(__kindof UIAction * _Nonnull act) {
-        __strong typeof(self) self = weakSelf;
-        if (!self) return;
-        self.model.compactUI = toggle.isOn;
-        [self reloadPreservingScroll];
-    }] forControlEvents:UIControlEventValueChanged];
-    [compactLabel setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
-    [lookStack addArrangedSubview:TSHStack(@[compactLabel, toggle], 10, UIStackViewAlignmentCenter)];
-    [lookStack addArrangedSubview:TSLabel(@"Размер текста следует системной настройке iOS. Шрифт и масштаб экрана тоже учитываются.", 12, UIFontWeightRegular, TSThemeVariant(), 0, NSTextAlignmentNatural)];
+    TSGlassSwitch *compactSwitch = [[TSGlassSwitch alloc] init];
+    compactSwitch.on = self.model.compactUI;
+    [compactSwitch setOn:self.model.compactUI animated:NO];
+    compactSwitch.accessibilityLabel = @"Компактный интерфейс";
+    [compactSwitch addTarget:self action:@selector(onCompactChanged:) forControlEvents:UIControlEventValueChanged];
+    self.compactSwitch = compactSwitch;
+    UIStackView *compactRow = TSHStack(@[compactLabel, TSFlexSpacer(), compactSwitch], 10, UIStackViewAlignmentCenter);
+    compactRow.userInteractionEnabled = YES;
+    UITapGestureRecognizer *rowTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(onCompactRowTapped:)];
+    rowTap.delegate = self;
+    [compactRow addGestureRecognizer:rowTap];
+    [lookStack addArrangedSubview:compactRow];
+    [lookStack addArrangedSubview:TSSpacer(6)];
+    UILabel *lookHint = TSLabel(@"Размер текста следует системной настройке iOS. Шрифт и масштаб экрана тоже учитываются.", 12.5, UIFontWeightRegular, TSThemeVariant(), 0, NSTextAlignmentNatural);
+    lookHint.attributedText = [self attributed:lookHint.text size:12.5 weight:UIFontWeightRegular color:TSThemeVariant() lineSpacing:2.2];
+    [lookStack addArrangedSubview:lookHint];
     [self add:lookCard];
+    [self gap:14];
 
-    [self add:TSSection(@"Обновление TumanStore")];
+    [self addSectionHeading:@"Обновление TumanStore"];
     UIStackView *selfStack = nil;
-    UIView *selfCard = TSCard(&selfStack, 20, TSThemeSurfaceHigh(), YES, UIEdgeInsetsMake(18, 18, 18, 18));
-    UILabel *status = TSLabel(@"Проверяю последнюю версию TumanStore…", 14, UIFontWeightSemibold, TSThemePrimary(), 0, NSTextAlignmentNatural);
+    UIView *selfCard = TSGlassCard(&selfStack, 20, TSThemeSurfaceHigh(), 0xA0 / 255.0, UIEdgeInsetsMake(16, 18, 16, 18));
+    UILabel *status = TSLabel(@"Проверяю последнюю версию TumanStore…", 14, UIFontWeightMedium, TSThemePrimary(), 0, NSTextAlignmentNatural);
     self.settingsStatusLabel = status;
     UILabel *notes = TSLabel(@"", 12.5, UIFontWeightRegular, TSThemeVariant(), 0, NSTextAlignmentNatural);
     self.settingsNotesLabel = notes;
     UIButton *updateButton = TSPillButton(@"Проверить снова", YES, 46, ^{ [weakSelf onStoreUpdateTapped]; });
     self.settingsUpdateButton = updateButton;
     [selfStack addArrangedSubview:status];
+    [selfStack addArrangedSubview:TSSpacer(4)];
     [selfStack addArrangedSubview:notes];
+    [selfStack addArrangedSubview:TSSpacer(10)];
     [selfStack addArrangedSubview:updateButton];
     [self add:selfCard];
+    [self gap:14];
 
-    [self add:TSSection(@"Диагностика")];
+    [self addSectionHeading:@"Диагностика"];
     UIStackView *diagStack = nil;
-    UIView *diagCard = TSCard(&diagStack, 20, TSThemeSurfaceHigh(), YES, UIEdgeInsetsMake(18, 18, 18, 18));
+    UIView *diagCard = TSGlassCard(&diagStack, 20, TSThemeSurfaceHigh(), 0xA0 / 255.0, UIEdgeInsetsMake(16, 18, 16, 18));
     UILabel *diag = TSLabel(@"", 12.5, UIFontWeightRegular, TSThemeVariant(), 0, NSTextAlignmentNatural);
     self.settingsDiagLabel = diag;
     [diagStack addArrangedSubview:diag];
-    [diagStack addArrangedSubview:TSSpacer(2)];
-    [diagStack addArrangedSubview:TSPillButton(@"Проверить обновления", NO, 44, ^{ [weakSelf checkUpdates]; })];
-    [diagStack addArrangedSubview:TSPillButton(@"Очистить кэш загрузок", NO, 44, ^{
-        __strong typeof(self) self = weakSelf;
-        if (!self) return;
-        [self.model clearDownloads];
-        [self reloadPreservingScroll];
-        [self showAlertWithTitle:@"Кэш очищен" message:@"Скачанные IPA и временные данные удалены."];
-    })];
-    [diagStack addArrangedSubview:TSPillButton(@"Скопировать ссылку на IPA", NO, 44, ^{
-        __strong typeof(self) self = weakSelf;
-        if (!self) return;
-        UIPasteboard.generalPasteboard.string = self.model.manifest.url.absoluteString;
-        [self showAlertWithTitle:@"Ссылка скопирована" message:self.model.manifest.url.absoluteString];
-    })];
-    [diagStack addArrangedSubview:TSPillButton(@"Открыть релизы на GitHub", NO, 44, ^{
-        __strong typeof(self) self = weakSelf;
-        if (!self) return;
-        [self openLink:[NSURL URLWithString:@"https://github.com/noobwin1488-ux/glocktok-badges/releases"]];
-    })];
+    [diagStack addArrangedSubview:TSSpacer(12)];
+    [diagStack addArrangedSubview:TSPillButton(@"Проверить обновления", YES, 46, ^{ [weakSelf checkUpdates]; })];
+    [diagStack addArrangedSubview:TSSpacer(8)];
+    [diagStack addArrangedSubview:TSPillButton(@"Очистить кэш загрузок", NO, 46, ^{ [weakSelf clearCacheTapped]; })];
+    [diagStack addArrangedSubview:TSSpacer(8)];
+    [diagStack addArrangedSubview:TSPillButton(@"Скопировать ссылку на IPA", NO, 46, ^{ [weakSelf copyLinkTapped]; })];
+    [diagStack addArrangedSubview:TSSpacer(8)];
+    [diagStack addArrangedSubview:TSPillButton(@"Открыть релиз на GitHub", NO, 46, ^{ [weakSelf openReleases]; })];
     [self add:diagCard];
-
-    [self add:TSSection(@"О приложении")];
-    UIStackView *aboutStack = nil;
-    UIView *aboutCard = TSCard(&aboutStack, 20, TSThemeSurfaceHigh(), YES, UIEdgeInsetsMake(18, 18, 18, 18));
-    [aboutStack addArrangedSubview:TSLabel(@"TumanStore для iOS — магазин приложений Tuman. Скачивание Femboytt IPA с прогрессом, скоростью и докачкой, вход в аккаунт без пароля, бейджи и рамка профиля.", 13.5, UIFontWeightRegular, TSThemeVariant(), 0, NSTextAlignmentNatural)];
-    [aboutStack addArrangedSubview:TSPillButton(@"Telegram @glock_tech1", NO, 44, ^{
-        __strong typeof(self) self = weakSelf;
-        if (!self) return;
-        [self openLink:[NSURL URLWithString:@"https://t.me/perekupGLOCK"]];
-    })];
-    [self add:aboutCard];
 }
 
-- (void)updateSettingsDynamic {
-    TSManifest *manifest = self.model.manifest;
-    if (self.settingsStatusLabel) {
-        if (self.model.manifestLoaded) {
-            if (![manifest.storeVersion isEqualToString:@"0.1"]) {
-                self.settingsStatusLabel.text = [NSString stringWithFormat:@"Доступно обновление TumanStore %@", manifest.storeVersion];
-            } else {
-                self.settingsStatusLabel.text = @"TumanStore 0.1 · последняя версия";
-            }
-        } else {
-            self.settingsStatusLabel.text = @"Не удалось проверить обновления";
-        }
-    }
-    if (self.settingsNotesLabel) {
-        self.settingsNotesLabel.text = self.model.manifestLoaded ? manifest.storeNotes : @"Проверьте подключение к интернету и попробуйте снова.";
-    }
-    if (self.settingsUpdateButton) {
-        BOOL hasUpdate = self.model.manifestLoaded && ![manifest.storeVersion isEqualToString:@"0.1"];
-        [self.settingsUpdateButton setTitle:hasUpdate ? [NSString stringWithFormat:@"Скачать обновление %@", manifest.storeVersion] : @"Проверить снова"
-                                   forState:UIControlStateNormal];
-    }
-    if (self.settingsDiagLabel) self.settingsDiagLabel.text = [self diagnosticsText];
+- (void)onCompactChanged:(TSGlassSwitch *)sender {
+    self.model.compactUI = sender.isOn;
+    [self reloadPreservingScroll];
 }
 
-- (NSString *)diagnosticsText {
-    TSManifest *manifest = self.model.manifest;
-    NSString *versionText = self.model.manifestLoaded
-        ? [NSString stringWithFormat:@"TumanStore: 0.1 (iOS) · в манифесте %@", manifest.version]
-        : @"TumanStore: 0.1 (iOS)";
-    NSString *femboytt;
-    if (self.model.downloadedFileURL != nil) {
-        femboytt = [NSString stringWithFormat:@"Femboytt IPA: скачано %@ · %@", self.model.downloadedVersion, self.model.downloadedName];
-    } else {
-        femboytt = @"Femboytt IPA: не скачано";
+- (void)onCompactRowTapped:(UITapGestureRecognizer *)gesture {
+    if (self.compactSwitch) {
+        [self.compactSwitch sendActionsForControlEvents:UIControlEventTouchUpInside];
     }
-    NSString *updateState = @"нет";
-    if (self.model.downloadedFileURL != nil) {
-        updateState = [self.model.downloadedVersion isEqualToString:manifest.version] ? @"нет" : @"доступно";
-    }
-    NSString *manifestSize = manifest.size > 0 ? TSFormatBytes(manifest.size) : @"неизвестно";
-    NSArray<NSString *> *lines = @[
-        versionText,
-        [NSString stringWithFormat:@"Femboytt: %@", femboytt],
-        [NSString stringWithFormat:@"В манифесте: %@ (%ld) · %@ · обновление: %@", manifest.version, (long)manifest.versionCode, manifestSize, updateState],
-        [NSString stringWithFormat:@"Кэш загрузок: %@", TSFormatBytes(self.model.downloadCacheBytes)],
-        [NSString stringWithFormat:@"Папка: %@", self.model.downloadsDirectory.path],
-        [NSString stringWithFormat:@"Последняя ошибка: %@", self.model.lastError]
-    ];
-    return [lines componentsJoinedByString:@"\n"];
 }
 
 - (void)onStoreUpdateTapped {
-    if (self.model.manifestLoaded && ![self.model.manifest.storeVersion isEqualToString:@"0.1"]) {
-        [self openLink:self.model.manifest.storeURL];
+    NSString *current = TSAppVersionString();
+    TSManifest *m = self.model.manifest;
+    BOOL hasUpdate = self.model.manifestLoaded && m.storeVersion.length > 0 && ![m.storeVersion isEqualToString:current];
+    if (hasUpdate && m.storeURL) {
+        [self openLink:m.storeURL];
     } else {
         [self checkUpdates];
     }
@@ -679,65 +776,314 @@ typedef NS_ENUM(NSInteger, TSScreen) {
     [self.model refreshManifest:^(BOOL ok) {
         __strong typeof(self) self = weakSelf;
         if (!self) return;
+        self.manifestChecked = YES;
+        self.manifestOk = ok;
         if (!ok) self.model.lastError = @"Не удалось проверить обновления";
-        [self refreshDynamicUI];
-        if (self.screen == TSScreenSettings && self.settingsDiagLabel) {
-            self.settingsDiagLabel.text = [self diagnosticsText];
+        if (self.screen == TSScreenDetail && ok) {
+            [self reloadPreservingScroll];
+        } else {
+            [self refreshDynamicUI];
         }
     }];
 }
 
-#pragma mark - Dynamic refresh
+- (void)clearCacheTapped {
+    if (self.downloader.isDownloading || self.downloader.verifying) {
+        [self showAlertWithTitle:@"Сначала останови загрузку" message:@"Дождитесь окончания или отмените текущую загрузку."];
+        return;
+    }
+    [self.model clearDownloads];
+    [self reloadPreservingScroll];
+    [self showAlertWithTitle:@"Кэш загрузок очищен" message:@"Скачанные IPA и временные данные удалены."];
+}
+
+- (void)copyLinkTapped {
+    NSString *link = self.model.manifest.url.absoluteString;
+    if (link.length == 0) link = @"https://github.com/noobwin1488-ux/glocktok-badges/releases";
+    UIPasteboard.generalPasteboard.string = link;
+    [self showAlertWithTitle:@"Ссылка скопирована" message:link];
+}
+
+- (void)openReleases {
+    [self openLink:[NSURL URLWithString:@"https://github.com/noobwin1488-ux/glocktok-badges/releases"]];
+}
+
+#pragma mark - Dynamic UI
 
 - (void)refreshDynamicUI {
     switch (self.screen) {
-        case TSScreenHome:
-            self.homeVersionLabel.text = [NSString stringWithFormat:@"Версия %@ · %@", self.model.manifest.version, self.model.manifest.channel];
-            if (self.homeSummaryLabel) {
-                self.homeSummaryLabel.text = [self homeSummaryText];
-                self.homeSummaryLabel.textColor = self.downloader.isDownloading ? TSThemePrimary() : TSThemeVariant();
-            }
-            break;
-        case TSScreenDetail:
-            [self updateDetailDynamic];
-            break;
-        case TSScreenSettings:
-            [self updateSettingsDynamic];
-            break;
+        case TSScreenHome: [self updateHomeDynamic]; break;
+        case TSScreenDetail: [self updateDetailDynamic]; break;
+        case TSScreenSettings: [self updateSettingsDynamic]; break;
     }
+    [self updateProgressAndButton];
 }
 
-- (NSString *)homeSummaryText {
-    if (self.downloader.isDownloading) {
-        return [NSString stringWithFormat:@"Загрузка: %d%% · %@",
-                (int)llround(self.downloader.progress * 100), TSFormatSpeed(self.downloader.speedBps)];
+- (void)updateHomeDynamic {
+    TSManifest *m = self.model.manifest;
+    if (self.homeSubtitleLabel) self.homeSubtitleLabel.text = [self tiktokSubtitle];
+    if (self.homeChannelLabel) self.homeChannelLabel.text = [self channelLabel];
+    if (self.homeStatusLabel) self.homeStatusLabel.text = [self versionStatusText];
+    if (self.homeNotesLabel) {
+        NSString *notes = [self notesText];
+        self.homeNotesLabel.attributedText = [self attributed:notes size:12.5 weight:UIFontWeightRegular color:TSThemeVariant() lineSpacing:2.4];
+        self.homeNotesLabel.hidden = notes.length == 0;
     }
-    if (self.model.downloadedFileURL != nil) {
-        if ([self.model.downloadedVersion isEqualToString:self.model.manifest.version]) {
-            return [NSString stringWithFormat:@"IPA скачан · Femboytt %@ · нажмите, чтобы открыть", self.model.manifest.version];
+    (void)m;
+}
+
+- (void)updateDetailDynamic {
+    TSManifest *m = self.model.manifest;
+    if (self.detailSubtitleLabel) self.detailSubtitleLabel.text = [self tiktokSubtitle];
+    if (self.detailChannelLabel) self.detailChannelLabel.text = [self channelLabel];
+    if (self.detailInstalledChipLabel) {
+        self.detailInstalledChipLabel.text = self.model.downloadedFileURL != nil ? @"Скачано" : @"Не скачано";
+    }
+    if (self.detailDescriptionLabel) {
+        [self setAttributedText:[self descriptionText] forLabel:self.detailDescriptionLabel size:14.5 color:TSThemeVariant() lineSpacing:3.2];
+    }
+    if (self.detailStatusLabel) self.detailStatusLabel.text = [self versionStatusText];
+    if (self.detailVersionSubLabel) {
+        NSString *sub = [NSString stringWithFormat:@"Канал: %@ · установка через TrollStore, ESign или AltStore", [self channelLabel]];
+        [self setAttributedText:sub forLabel:self.detailVersionSubLabel size:12.5 color:TSThemeVariant() lineSpacing:2.2];
+    }
+    NSString *fullNotes = [self notesText];
+    if (self.detailNotesLabel) {
+        [self setAttributedText:[self detailDisplayedNotes] forLabel:self.detailNotesLabel size:14 color:TSThemeVariant() lineSpacing:3.2];
+    }
+    if (self.detailNotesToggle) {
+        self.detailNotesToggle.hidden = fullNotes.length <= 500;
+        [self.detailNotesToggle setTitle:(self.notesExpanded ? @"Свернуть" : @"Показать полностью") forState:UIControlStateNormal];
+    }
+    (void)m;
+}
+
+- (void)updateSettingsDynamic {
+    TSManifest *m = self.model.manifest;
+    NSString *current = TSAppVersionString();
+    if (self.settingsStatusLabel) {
+        if (self.model.manifestLoaded) {
+            NSString *storeVersion = m.storeVersion.length > 0 ? m.storeVersion : current;
+            BOOL update = ![storeVersion isEqualToString:current];
+            self.settingsStatusLabel.text = [NSString stringWithFormat:@"Установлено: %@ (iOS) · в манифесте: %@%@",
+                current, storeVersion, update ? @" · доступно обновление" : @" · последняя версия"];
+        } else if (self.manifestChecked && !self.manifestOk) {
+            self.settingsStatusLabel.text = @"Не удалось проверить обновление TumanStore";
+        } else {
+            self.settingsStatusLabel.text = @"Проверяю последнюю версию TumanStore…";
         }
-        return [NSString stringWithFormat:@"Доступно обновление до %@ · нажмите, чтобы открыть", self.model.manifest.version];
     }
-    return @"Нажмите, чтобы скачать IPA для iOS";
+    if (self.settingsNotesLabel) {
+        NSString *notes = self.model.manifestLoaded ? (m.storeNotes ?: @"") : @"";
+        [self setAttributedText:notes forLabel:self.settingsNotesLabel size:12.5 color:TSThemeVariant() lineSpacing:2.2];
+        self.settingsNotesLabel.hidden = notes.length == 0;
+    }
+    if (self.settingsUpdateButton) {
+        BOOL hasUpdate = self.model.manifestLoaded && m.storeVersion.length > 0 && ![m.storeVersion isEqualToString:current];
+        NSString *title = hasUpdate
+            ? [NSString stringWithFormat:@"Обновить TumanStore до %@", m.storeVersion]
+            : @"Проверить снова";
+        [self.settingsUpdateButton setTitle:title forState:UIControlStateNormal];
+    }
+    if (self.settingsDiagLabel) {
+        [self setAttributedText:[self diagnosticsText] forLabel:self.settingsDiagLabel size:12.5 color:TSThemeVariant() lineSpacing:2.2];
+    }
+    if (self.compactSwitch) {
+        [self.compactSwitch setOn:self.model.compactUI animated:YES];
+    }
 }
 
-- (void)downloadDidUpdate {
-    if ([NSThread isMainThread]) {
-        [self refreshDynamicUI];
+- (NSString *)diagnosticsText {
+    TSManifest *m = self.model.manifest;
+    NSMutableArray<NSString *> *lines = [NSMutableArray array];
+    [lines addObject:[NSString stringWithFormat:@"TumanStore: %@ (iOS)", TSAppVersionString()]];
+    if (self.model.downloadedFileURL != nil) {
+        [lines addObject:[NSString stringWithFormat:@"Femboytt IPA: скачано %@ · %@", self.model.downloadedVersion, self.model.downloadedName]];
     } else {
-        __weak typeof(self) weakSelf = self;
-        dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf refreshDynamicUI]; });
+        [lines addObject:@"Femboytt IPA: не скачано"];
+    }
+    if (self.model.manifestLoaded) {
+        NSString *manifestSize = m.size > 0 ? TSFormatBytes(m.size) : @"неизвестно";
+        [lines addObject:[NSString stringWithFormat:@"В манифесте: %@ (%ld) · %@", m.version, (long)m.versionCode, manifestSize]];
+    }
+    NSString *updateState = @"нет";
+    if (self.model.downloadedFileURL != nil) {
+        updateState = [self.model.downloadedVersion isEqualToString:m.version] ? @"нет" : @"доступно";
+    }
+    [lines addObject:[NSString stringWithFormat:@"Обновление Femboytt: %@", updateState]];
+    [lines addObject:[NSString stringWithFormat:@"Кэш загрузок: %@", TSFormatBytes(self.model.downloadCacheBytes)]];
+    [lines addObject:[NSString stringWithFormat:@"Папка: %@", self.model.downloadsDirectory.path]];
+    [lines addObject:[NSString stringWithFormat:@"Последняя ошибка: %@", self.model.lastError]];
+    return [lines componentsJoinedByString:@"\n"];
+}
+
+#pragma mark - Progress / button
+
+- (void)styleStepView:(UIView *)view label:(UILabel *)label text:(NSString *)text finished:(BOOL)finished active:(BOOL)active {
+    if (!view || !label) return;
+    label.text = text;
+    if (active) {
+        view.backgroundColor = TSThemePrimary();
+        label.textColor = TSThemeOnPrimary();
+    } else if (finished) {
+        view.backgroundColor = TSThemePrimaryContainer();
+        label.textColor = TSThemeOnPrimaryContainer();
+    } else {
+        view.backgroundColor = [UIColor ts_colorWithHex:0x241C35];
+        label.textColor = TSThemeOutline();
     }
 }
 
-#pragma mark - Actions / helpers
-
-- (void)onAccountTap {
-    [self openAccount];
+- (BOOL)hasResumablePart {
+    if (self.downloader.canResume) return YES;
+    if (self.downloader.isDownloading || self.downloader.verifying) return NO;
+    return [self.downloader canResumeDownloadForURL:self.model.manifest.url destination:self.model.downloadDestination];
 }
 
-- (void)onOpenDetail {
-    [self switchTo:TSScreenDetail];
+- (void)updateProgressAndButton {
+    TSStoreDownloader *d = self.downloader;
+    TSManifest *m = self.model.manifest;
+    BOOL active = d.isDownloading || d.verifying || d.canResume || d.errorText.length > 0;
+    if (self.progressWrap) {
+        self.progressWrap.hidden = !active;
+        if (active) {
+            double p = MAX(0.0, MIN(1.0, d.progress));
+            BOOL done = p >= 0.999;
+            NSInteger stage = (d.verifying || done) ? 1 : 0;
+            BOOL paused = !d.isDownloading && !d.verifying && d.canResume;
+            BOOL errorState = !d.isDownloading && !d.verifying && d.errorText.length > 0;
+
+            NSString *stageText;
+            if (done) stageText = @"Готово · IPA готов к установке";
+            else if (d.verifying) stageText = @"Проверка IPA";
+            else if (errorState) stageText = d.stage.length > 0 ? d.stage : @"Ошибка загрузки";
+            else if (paused) stageText = @"Скачивание приостановлено";
+            else stageText = @"Скачивание Femboytt";
+            if (self.stageLabel) self.stageLabel.text = stageText;
+            if (self.percentLabel) self.percentLabel.text = [NSString stringWithFormat:@"%ld%%", (long)llround(p * 100.0)];
+
+            [self styleStepView:self.step1View label:self.step1Label
+                           text:(stage > 0 ? @"✓ Скачивание" : @"1 · Скачивание")
+                       finished:(stage > 0)
+                         active:(stage == 0 && !done && !errorState)];
+            [self styleStepView:self.step2View label:self.step2Label
+                           text:(done ? @"✓ Проверка IPA" : @"2 · Проверка IPA")
+                       finished:done
+                         active:(stage == 1 && !done)];
+
+            if (self.progressBar) {
+                BOOL indeterminate = (d.isDownloading && d.totalBytes <= 0) || (d.verifying && !done);
+                [self.progressBar setProgress:(float)p indeterminate:indeterminate];
+            }
+
+            NSString *infoText = @"";
+            UIColor *infoColor = TSThemeVariant();
+            long long hint = d.totalBytes > 0 ? d.totalBytes : m.size;
+            long long got = d.downloadedBytes;
+            if (d.verifying) {
+                infoText = d.message ?: @"";
+            } else if (done) {
+                infoText = d.message ?: @"IPA проверен · можно устанавливать";
+            } else if (d.isDownloading) {
+                NSMutableString *line = [NSMutableString string];
+                if (hint > 0) {
+                    [line appendFormat:@"%@ / %@", TSFormatMB(got), TSFormatMB(hint)];
+                } else {
+                    [line appendString:TSFormatMB(got)];
+                }
+                if (d.speedBps > 0.01 && (got > 0 || d.canResume)) {
+                    [line appendFormat:@" · %@", TSFormatSpeed(d.speedBps)];
+                    if (hint > 0 && got < hint && d.speedBps > 0) {
+                        double remaining = (double)(hint - got) / d.speedBps;
+                        [line appendFormat:@" · осталось ~%@", TSFormatETA(remaining)];
+                    }
+                } else {
+                    [line appendString:@" · подключение…"];
+                }
+                infoText = line;
+            } else if (errorState) {
+                infoText = d.errorText;
+                infoColor = TSThemeError();
+            } else if (paused) {
+                infoText = d.message ?: @"Нажмите «Продолжить загрузку», чтобы докачать файл.";
+            } else if (d.message.length > 0) {
+                infoText = d.message;
+            }
+            if (self.infoLabel) {
+                self.infoLabel.attributedText = [self attributed:infoText size:12.5 weight:UIFontWeightRegular color:infoColor lineSpacing:2.2];
+                self.infoLabel.hidden = infoText.length == 0;
+            }
+        }
+    }
+
+    if (self.primaryButton) {
+        NSString *title;
+        BOOL enabled = YES;
+        if (d.verifying) {
+            title = @"Проверка IPA…";
+            enabled = NO;
+        } else if (d.isDownloading) {
+            title = @"Отмена загрузки";
+        } else if ([self hasResumablePart]) {
+            title = [NSString stringWithFormat:@"Продолжить загрузку %@", m.version];
+        } else if ([self fileIsCurrent]) {
+            title = @"Поделиться IPA";
+        } else if (self.model.downloadedFileURL != nil && self.model.downloadedVersion.length > 0
+                   && ![self.model.downloadedVersion isEqualToString:m.version]) {
+            title = [NSString stringWithFormat:@"Обновить до %@", m.version];
+        } else {
+            title = [NSString stringWithFormat:@"Скачать %@", m.version];
+        }
+        [self.primaryButton setTitle:title forState:UIControlStateNormal];
+        self.primaryButton.enabled = enabled;
+        self.primaryButton.accessibilityLabel = title;
+    }
+}
+
+- (BOOL)fileIsCurrent {
+    return self.model.downloadedFileURL != nil
+        && [self.model.downloadedVersion isEqualToString:self.model.manifest.version];
+}
+
+#pragma mark - Actions
+
+- (void)onPrimaryTapped {
+    if (self.downloader.verifying) return;
+    if (self.downloader.isDownloading) {
+        [self.downloader cancel];
+        [self refreshDynamicUI];
+        return;
+    }
+    if ([self hasResumablePart]) {
+        [self.downloader startWithURL:self.model.manifest.url
+                          destination:self.model.downloadDestination
+                               sha256:self.model.manifest.sha256
+                              version:self.model.manifest.version
+                                 size:self.model.manifest.size];
+        [self refreshDynamicUI];
+        return;
+    }
+    if ([self fileIsCurrent]) {
+        [self shareIPA];
+        return;
+    }
+    [self.downloader startWithURL:self.model.manifest.url
+                      destination:self.model.downloadDestination
+                           sha256:self.model.manifest.sha256
+                          version:self.model.manifest.version
+                             size:self.model.manifest.size];
+    [self refreshDynamicUI];
+}
+
+- (void)shareIPA {
+    NSURL *url = self.model.downloadedFileURL;
+    if (!url) return;
+    UIActivityViewController *activity = [[UIActivityViewController alloc] initWithActivityItems:@[url] applicationActivities:nil];
+    if (activity.popoverPresentationController) {
+        activity.popoverPresentationController.sourceView = self.primaryButton ?: self.view;
+        activity.popoverPresentationController.sourceRect = self.primaryButton ? self.primaryButton.bounds : CGRectMake(self.view.bounds.size.width / 2, self.view.bounds.size.height / 2, 1, 1);
+    }
+    [self presentViewController:activity animated:YES completion:nil];
 }
 
 - (void)onLinkTap:(UITapGestureRecognizer *)gesture {
@@ -754,23 +1100,24 @@ typedef NS_ENUM(NSInteger, TSScreen) {
     TSAccountViewController *controller = [[TSAccountViewController alloc] init];
     __weak typeof(self) weakSelf = self;
     controller.onChange = ^{ [weakSelf reloadPreservingScroll]; };
-    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:controller];
-    [nav setNavigationBarHidden:YES animated:NO];
-    nav.view.backgroundColor = TSThemeBg();
-    nav.modalPresentationStyle = UIModalPresentationPageSheet;
-    UISheetPresentationController *sheet = nav.sheetPresentationController;
-    if (sheet) {
-        sheet.detents = @[[UISheetPresentationControllerDetent largeDetent]];
-        sheet.prefersGrabberVisible = YES;
-        sheet.preferredCornerRadius = 28;
-    }
-    [self presentViewController:nav animated:YES completion:nil];
+    controller.modalPresentationStyle = UIModalPresentationOverFullScreen;
+    controller.modalTransitionStyle = UIModalTransitionStyleCrossDissolve;
+    [self presentViewController:controller animated:YES completion:nil];
 }
 
 - (void)showAlertWithTitle:(NSString *)title message:(NSString *)message {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:title message:message preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"Понятно" style:UIAlertActionStyleDefault handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)downloadDidUpdate {
+    if ([NSThread isMainThread]) {
+        [self refreshDynamicUI];
+    } else {
+        __weak typeof(self) weakSelf = self;
+        dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf refreshDynamicUI]; });
+    }
 }
 
 @end

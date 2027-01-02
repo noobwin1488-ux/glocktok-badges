@@ -46,7 +46,7 @@ def info_plist(version):
         "CFBundleInfoDictionaryVersion": "6.0",
         "CFBundlePackageType": "APPL",
         "CFBundleShortVersionString": version,
-        "CFBundleVersion": "1",
+        "CFBundleVersion": "2",
         "CFBundleSupportedPlatforms": ["iPhoneOS"],
         "LSRequiresIPhoneOS": True,
         "MinimumOSVersion": "15.0",

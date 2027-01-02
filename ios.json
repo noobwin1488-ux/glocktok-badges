@@ -17,8 +17,8 @@
     }
   ],
   "store": {
-    "version": "0.1",
-    "url": "https://github.com/noobwin1488-ux/glocktok-badges/releases/download/tumanstore-ios-v0.1/TumanStore-0.1-iOS.ipa",
-    "notes": "Первый релиз TumanStore для iOS: тёмный AMOLED-интерфейс, карточка Femboytt, загрузка IPA с прогрессом, скоростью и докачкой, вход без пароля, бейджи и рамка профиля."
+    "version": "0.2",
+    "url": "https://github.com/noobwin1488-ux/glocktok-badges/releases/download/tumanstore-ios-v0.2/TumanStore-0.2-iOS.ipa",
+    "notes": "TumanStore 0.2 для iOS: дизайн как в Android APK 0.15 — чёрный AMOLED-фон, анимированный фиолетовый Liquid Glass, стеклянные карточки, экран приложения, настройки и аккаунт как в APK. Быстрый загрузчик: 16 потоков, куски по 2 МБ, докачка после отмены/обрыва, скорость, ETA, этапы скачивания и проверка SHA256."
   }
 }
