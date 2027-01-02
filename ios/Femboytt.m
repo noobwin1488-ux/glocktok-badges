@@ -15,7 +15,7 @@
 
 #pragma mark - Version and settings
 
-static NSString *const kFBVersion = @"0.3";
+static NSString *const kFBVersion = @"0.4";
 static NSString *const kFBTikTokVersion = @"48.3.0";
 
 static NSString *const kFBNoAds      = @"femboytt.noads";
