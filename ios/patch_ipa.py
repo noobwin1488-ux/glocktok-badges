@@ -326,8 +326,8 @@ def main(argv=None) -> int:
                 if patched is not None:
                     localized[entry.filename] = patched
 
-        keep_languages = {"en", "ru-RU", "uk-UA", "allowlist"}
-
+        # Keep every language pack inside Languages/: stripping them made
+        # TikTok fall back to raw numeric ids instead of Russian strings.
         def slim_skip(name: str) -> bool:
             if not args.slim or not name.startswith(APP_PREFIX):
                 return False
@@ -336,13 +336,6 @@ def main(argv=None) -> int:
                 return True
             if rel.startswith("_CodeSignature/"):
                 return True
-            if rel.startswith("Languages/"):
-                rest = rel[len("Languages/"):]
-                seg = rest.split("/", 1)[0]
-                if seg == "allowlist":
-                    return False
-                lang = seg.split(".", 1)[0]
-                return lang not in keep_languages
             return False
 
         tmp_out = args.out + ".part"
