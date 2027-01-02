@@ -7,8 +7,8 @@
   "channel": "Beta",
   "tiktok_version": "48.3.0",
   "description": "Femboytt — мод TikTok для iOS от @glock_tech1. Настройки в стиле Femboytt, ползунок скорости, вкладка региона, скрытие элементов интерфейса и фирменная иконка. IPA устанавливается через TrollStore, ESign, Sideloadly или AltStore.",
-  "size": 0,
-  "sha256": "",
+  "size": 569052832,
+  "sha256": "3ceed1d4c47bfe80c7b0a3d5b9336f50fd79f5ca54a2afeda83a0310d13e728c",
   "changelog": [
     {
       "version": "0.1",
