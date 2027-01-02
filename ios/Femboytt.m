@@ -11,7 +11,6 @@
 #import <QuartzCore/QuartzCore.h>
 #import <CoreTelephony/CTCarrier.h>
 #import <objc/runtime.h>
-#import <objc/message.h>
 #import <math.h>
 
 #pragma mark - Settings
@@ -125,7 +124,9 @@ static BOOL FBResponds(id object, NSString *selectorName) {
 
 static void FBVoidCall(id object, NSString *selectorName) {
     if (!FBResponds(object, selectorName)) return;
-    ((void (*)(id, SEL))objc_msgSend)(object, NSSelectorFromString(selectorName));
+    SEL sel = NSSelectorFromString(selectorName);
+    IMP imp = [object methodForSelector:sel];
+    if (imp) ((void (*)(id, SEL))imp)(object, sel);
 }
 
 #pragma mark - Shared UI state
@@ -218,7 +219,8 @@ static void FBSetUIHidden(BOOL hidden) {
     if (vc) {
         SEL sel = NSSelectorFromString(@"setAccessoriesHidden:");
         if ([vc respondsToSelector:sel]) {
-            ((void (*)(id, SEL, BOOL))objc_msgSend)(vc, sel, hidden);
+            IMP imp = [vc methodForSelector:sel];
+            if (imp) ((void (*)(id, SEL, BOOL))imp)(vc, sel, hidden);
         }
         id tab = FBValue(vc, @"tabControl");
         if ([tab isKindOfClass:[UIView class]]) [(UIView *)tab setHidden:hidden];
@@ -317,6 +319,13 @@ static void FBToggleUI(void) {
 #pragma mark - Settings panel
 
 @interface FemboyttSettingsVC : UIViewController
+@end
+
+@interface FemboyttSettingsVC ()
+- (UIView *)cardWithRows:(NSArray<UIView *> *)rows;
+- (UIView *)switchRow:(NSString *)title key:(NSString *)key fallback:(BOOL)fallback;
+- (UITextField *)regionField:(NSString *)placeholder key:(NSString *)key;
+- (void)closeTapped;
 @end
 
 @implementation FemboyttSettingsVC
@@ -717,22 +726,20 @@ static BOOL FBScrollToNextFrom(id playerObject) {
     return NO;
 }
 
-static void FBHandleLoop(id self, SEL _cmd, FBHookSlot *slot) {
-    if (FBAutoplayOn() && FBScrollToNextFrom(self)) {
-        return;
-    }
+static void FBHandleLoop(id self, SEL _cmd, id arg, FBHookSlot *slot) {
     if (FBAutoplayOn()) {
+        if (FBScrollToNextFrom(self)) return;
         [[NSNotificationCenter defaultCenter] postNotificationName:@"AWEAwemeScrollToNextVideoNotification"
                                                             object:nil];
     }
     if (slot && slot->original) {
-        ((void (*)(id, SEL, id))slot->original)(self, _cmd, nil);
+        ((void (*)(id, SEL, id))slot->original)(self, _cmd, arg);
     }
 }
 
-static void FBLoop1(id self, SEL _cmd, id arg) { FBHandleLoop(self, _cmd, &fb_slot_loop1); }
-static void FBLoop2(id self, SEL _cmd, id arg) { FBHandleLoop(self, _cmd, &fb_slot_loop2); }
-static void FBLoop3(id self, SEL _cmd, id arg) { FBHandleLoop(self, _cmd, &fb_slot_loop3); }
+static void FBLoop1(id self, SEL _cmd, id arg) { FBHandleLoop(self, _cmd, arg, &fb_slot_loop1); }
+static void FBLoop2(id self, SEL _cmd, id arg) { FBHandleLoop(self, _cmd, arg, &fb_slot_loop2); }
+static void FBLoop3(id self, SEL _cmd, id arg) { FBHandleLoop(self, _cmd, arg, &fb_slot_loop3); }
 
 static NSString *FBHookString(NSString *key, id self, SEL _cmd, FBHookSlot *slot) {
     if (FBRegionOn()) {
@@ -776,7 +783,8 @@ static void FBPlay(id self, SEL _cmd) {
         if (fabsf(speed - 1.0f) > 0.001f) {
             SEL setRate = NSSelectorFromString(@"setRate:");
             if ([self respondsToSelector:setRate]) {
-                ((void (*)(id, SEL, float))objc_msgSend)(self, setRate, speed);
+                IMP imp = [self methodForSelector:setRate];
+                if (imp) ((void (*)(id, SEL, float))imp)(self, setRate, speed);
             }
         }
     }
@@ -827,6 +835,7 @@ static void FemboyttInit(void) {
         FBInstallHooks();
     }
     dispatch_async(dispatch_get_main_queue(), ^{
+        FBInstallHooks();
         FBInstallFabIfNeeded();
         FBWindowObserver = [[NSNotificationCenter defaultCenter]
             addObserverForName:UIWindowDidBecomeKeyNotification
