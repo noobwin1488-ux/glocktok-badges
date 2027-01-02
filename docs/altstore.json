@@ -1,0 +1,46 @@
+{
+  "name": "TumanStore",
+  "identifier": "xyz.tumanstore.source",
+  "subtitle": "Femboytt и TumanStore для iOS",
+  "description": "Приложения TumanStore: Femboytt для iOS и TumanStore для iOS. Подпись выполняется локально в AltStore твоим Apple ID.",
+  "iconURL": "https://raw.githubusercontent.com/noobwin1488-ux/glocktok-badges/main/docs/icon.png",
+  "headerURL": "https://raw.githubusercontent.com/noobwin1488-ux/glocktok-badges/main/docs/icon.png",
+  "website": "https://github.com/noobwin1488-ux/glocktok-badges/releases",
+  "tintColor": "#B26BFF",
+  "featuredApps": ["com.zhiliaoapp.musically", "xyz.tumanstore.ios"],
+  "apps": [
+    {
+      "name": "Femboytt",
+      "bundleIdentifier": "com.zhiliaoapp.musically",
+      "developerName": "glock_tech1",
+      "subtitle": "Мод TikTok для iOS",
+      "localizedDescription": "Femboytt 0.2 для iOS на базе TikTok 48.3.0: тёмные настройки в стиле Android, скорость видео 0.25–5×, смена региона, 10 значков приложения, бэкап и диагностика.",
+      "iconURL": "https://raw.githubusercontent.com/noobwin1488-ux/glocktok-badges/main/docs/femboytt.png",
+      "tintColor": "#FF6BD6",
+      "version": "0.2",
+      "versionDate": "2027-01-02",
+      "versionDescription": "Настройки в стиле Android Femboytt, альтернативные значки, 147 стран региона, скорость 0.25–5×, бэкап и проверка обновлений.",
+      "downloadURL": "https://github.com/noobwin1488-ux/glocktok-badges/releases/download/femboytt-ios-v0.2/Femboytt-0.2-iOS.ipa",
+      "size": 532125552,
+      "sha256": "f5f7295a89c53cd452d99a8e583d61b6328bfaa1e60bcd8971598d4123db1967",
+      "minOSVersion": "15.0"
+    },
+    {
+      "name": "TumanStore",
+      "bundleIdentifier": "xyz.tumanstore.ios",
+      "developerName": "glock_tech1",
+      "subtitle": "Магазин и быстрый загрузчик",
+      "localizedDescription": "TumanStore 0.2 для iOS: дизайн как в Android APK 0.15, тёмный Liquid Glass, быстрый загрузчик в 16 потоков по 2 МБ с докачкой и проверкой SHA-256.",
+      "iconURL": "https://raw.githubusercontent.com/noobwin1488-ux/glocktok-badges/main/docs/icon.png",
+      "tintColor": "#B26BFF",
+      "version": "0.2",
+      "versionDate": "2027-01-02",
+      "versionDescription": "AMOLED-дизайн, Liquid Glass, быстрый докачиваемый загрузчик.",
+      "downloadURL": "https://github.com/noobwin1488-ux/glocktok-badges/releases/download/tumanstore-ios-v0.2/TumanStore-0.2-iOS.ipa",
+      "size": 1000425,
+      "sha256": "eb9fd1fd773c4ff75b002fb9c336a2369cb53af70fe5794bb31e825cb8f12a7f",
+      "minOSVersion": "15.0"
+    }
+  ],
+  "news": []
+}
