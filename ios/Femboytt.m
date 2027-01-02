@@ -206,7 +206,7 @@ static UIButton *FBOverlayButton(NSString *symbol, NSInteger tag) {
     button.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.38];
     button.layer.cornerRadius = 20;
     button.clipsToBounds = YES;
-    button.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
+    button.translatesAutoresizingMaskIntoConstraints = NO;
     [button setImage:[UIImage systemImageNamed:symbol] forState:UIControlStateNormal];
     return button;
 }
@@ -663,23 +663,32 @@ static void FBInteractionViewDidLoad(id self, SEL _cmd) {
     UIViewController *vc = (UIViewController *)self;
     UIView *view = vc.view;
     if (!view) return;
-    CGFloat width = view.bounds.size.width;
     if (FBDownloadOn() && ![view viewWithTag:kFBDownloadTag]) {
         UIButton *button = FBOverlayButton(@"square.and.arrow.down", kFBDownloadTag);
-        button.frame = CGRectMake(width - 52.0, 132.0, 40.0, 40.0);
         __weak UIViewController *weakVC = vc;
         [button addAction:[UIAction actionWithHandler:^(UIAction *action) {
             FBDownloadCurrentVideo(weakVC);
         }] forControlEvents:UIControlEventTouchUpInside];
         [view addSubview:button];
+        [NSLayoutConstraint activateConstraints:@[
+            [button.trailingAnchor constraintEqualToAnchor:view.safeAreaLayoutGuide.trailingAnchor constant:-10],
+            [button.topAnchor constraintEqualToAnchor:view.safeAreaLayoutGuide.topAnchor constant:132],
+            [button.widthAnchor constraintEqualToConstant:40],
+            [button.heightAnchor constraintEqualToConstant:40],
+        ]];
     }
     if (FBHideUIOn() && ![view viewWithTag:kFBHideTag]) {
         UIButton *button = FBOverlayButton(@"eye.slash.fill", kFBHideTag);
-        button.frame = CGRectMake(width - 52.0, 180.0, 40.0, 40.0);
         [button addAction:[UIAction actionWithHandler:^(UIAction *action) {
             FBToggleUI();
         }] forControlEvents:UIControlEventTouchUpInside];
         [view addSubview:button];
+        [NSLayoutConstraint activateConstraints:@[
+            [button.trailingAnchor constraintEqualToAnchor:view.safeAreaLayoutGuide.trailingAnchor constant:-10],
+            [button.topAnchor constraintEqualToAnchor:view.safeAreaLayoutGuide.topAnchor constant:180],
+            [button.widthAnchor constraintEqualToConstant:40],
+            [button.heightAnchor constraintEqualToConstant:40],
+        ]];
     }
 }
 
